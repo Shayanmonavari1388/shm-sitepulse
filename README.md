@@ -1,7 +1,8 @@
 # Sh.M SitePulse
+![Sh.M SitePulse preview](docs/preview.svg)
 
-🌐 **وب‌سایت زنده / Live website:** https://shayanmonavari1388.github.io/shm-sitepulse/
-⬇️ **دانلود مستقیم ZIP / Download ZIP:** https://github.com/Shayanmonavari1388/shm-sitepulse/archive/refs/heads/main.zip
+**وب‌سایت زنده / Live website:** https://shayanmonavari1388.github.io/shm-sitepulse/
+⬇**دانلود مستقیم ZIP / Download ZIP:** https://github.com/Shayanmonavari1388/shm-sitepulse/archive/refs/heads/main.zip
 
 ---
 
@@ -55,13 +56,13 @@ sitepulse history https://exploreworld.ir --lang fa
 اگر بدون نصب اجرا می‌کنی، به‌جای `sitepulse` از `PYTHONPATH=src python3 -m sitepulse` استفاده کن.
 
 ### چه چیزهایی را چک می‌کند؟
-- ✅ آپ‌تایم و وضعیت HTTP (GET و HEAD، مقایسه هر دو)
-- 🔒 گواهی SSL: تاریخ انقضا، روزهای باقی‌مانده، صادرکننده، نسخه TLS
-- 🛡️ هدرهای امنیتی: HSTS، CSP، X-Frame-Options، nosniff، Referrer-Policy، Permissions-Policy + امتیاز امنیتی
-- 🤖 `robots.txt` و `sitemap.xml` (وجود و سلامت ساختار)
-- ⏱️ سرعت پاسخ (میلی‌ثانیه)
-- 💾 ذخیره تاریخچه چک‌ها در SQLite
-- 🌐 رابط فارسی (RTL) و انگلیسی
+- آپ‌تایم و وضعیت HTTP (GET و HEAD، مقایسه هر دو)
+- گواهی SSL: تاریخ انقضا، روزهای باقی‌مانده، صادرکننده، نسخه TLS
+- هدرهای امنیتی: HSTS، CSP، X-Frame-Options، nosniff، Referrer-Policy، Permissions-Policy + امتیاز امنیتی
+- `robots.txt` و `sitemap.xml` (وجود و سلامت ساختار)
+- ⏱سرعت پاسخ (میلی‌ثانیه)
+- ذخیره تاریخچه چک‌ها در SQLite
+- رابط فارسی (RTL) و انگلیسی
 
 ### تست
 ```bash
@@ -143,13 +144,13 @@ sitepulse history https://example.com --lang en
 If you run without installing, replace `sitepulse` with `PYTHONPATH=src python3 -m sitepulse`.
 
 ### What it checks
-- ✅ Uptime & HTTP status (GET and HEAD, compared)
-- 🔒 SSL certificate: expiry, days left, issuer, TLS version
-- 🛡️ Security headers: HSTS, CSP, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy + security score
-- 🤖 `robots.txt` and `sitemap.xml` (presence & basic validity)
-- ⏱️ Response time (ms)
-- 💾 Check history in SQLite
-- 🌐 Persian (RTL) and English interface
+- Uptime & HTTP status (GET and HEAD, compared)
+- SSL certificate: expiry, days left, issuer, TLS version
+- Security headers: HSTS, CSP, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy + security score
+- `robots.txt` and `sitemap.xml` (presence & basic validity)
+- ⏱Response time (ms)
+- Check history in SQLite
+- Persian (RTL) and English interface
 
 ### Test
 ```bash
