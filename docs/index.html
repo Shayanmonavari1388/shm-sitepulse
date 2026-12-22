@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sh.M SitePulse — بررسی سلامت سایت</title>
+<meta name="description" content="ابزار رایگان بررسی سلامت و سئوی سایت: آپ‌تایم، سرعت پاسخ، هدرهای امنیتی، robots و sitemap — فارسی و انگلیسی.">
+<style>
+:root{--bg:#0d1117;--card:#161b22;--line:#30363d;--text:#e6edf3;--muted:#9aa7b4;--accent:#3fae6a;--accent2:#f2c14e;--bad:#e0654a;--radius:18px}
+*{box-sizing:border-box}body{margin:0;font-family:Tahoma,system-ui,sans-serif;background:radial-gradient(900px 500px at 85% -10%,#123330 0,transparent 60%),radial-gradient(700px 400px at 0 110%,#33211c 0,transparent 55%),var(--bg);color:var(--text);min-height:100vh}
+.wrap{max-width:920px;margin:0 auto;padding:28px 18px 60px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:30px}h1 span{color:var(--accent)}
+.sub{color:var(--muted);margin:8px 0 0;line-height:1.9}
+.lang{background:var(--card);border:1px solid var(--line);color:var(--text);border-radius:999px;padding:8px 16px;cursor:pointer;font:inherit}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin-top:20px}
+form{display:flex;gap:10px;flex-wrap:wrap}
+input{flex:1;min-width:240px;background:#0d1117;border:1px solid var(--line);border-radius:12px;color:var(--text);padding:14px 16px;font:inherit;direction:ltr;text-align:left}
+button.go{background:var(--accent);border:0;color:#08130c;font-weight:700;border-radius:12px;padding:14px 26px;cursor:pointer;font:inherit}
+button.go:disabled{opacity:.55;cursor:wait}
+.score{display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.ring{width:104px;height:104px;border-radius:50%;display:grid;place-items:center;font-size:28px;font-weight:800;background:conic-gradient(var(--accent) calc(var(--p)*1%),#21262d 0)}
+.ring i{background:var(--card);width:82px;height:82px;border-radius:50%;display:grid;place-items:center;font-style:normal}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:14px;margin-top:16px}
+.item{background:#0d1117;border:1px solid var(--line);border-radius:14px;padding:16px;line-height:1.9}
+.item h3{margin:0 0 6px;font-size:16px}.item p{margin:0;color:var(--muted);word-break:break-word}
+.ok{color:var(--accent)}.warn{color:var(--accent2)}.bad{color:var(--bad)}
+.note{color:var(--muted);line-height:2;font-size:14px}
+footer{color:var(--muted);text-align:center;margin-top:34px;line-height:2}
+a{color:var(--accent2)}
+[dir=ltr] input{text-align:left}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<div><h1>Sh.M <span>SitePulse</span></h1><p class="sub" id="sub"></p></div>
+<button class="lang" id="langBtn" type="button">English</button>
+</header>
+
+<section class="card">
+<form id="f">
+<input id="url" type="text" inputmode="url" placeholder="https://example.com" value="https://exploreworld.ir" required>
+<button class="go" id="go" type="submit"></button>
+</form>
+<p class="note" id="limit"></p>
+</section>
+
+<section class="card" id="result" hidden>
+<div class="score"><div class="ring" id="ring" style="--p:0"><i id="scoreNum">–</i></div>
+<div><h2 id="verdict" style="margin:0"></h2><p class="sub" id="target"></p></div></div>
+<div class="grid" id="grid"></div>
+</section>
+
+<footer id="foot"></footer>
+</div>
+<script>
+const T={
+fa:{dir:"rtl",sub:"بررسی سلامت و سئوی سایت در مرورگر: آپ‌تایم، سرعت پاسخ، هدرهای امنیتی، robots و sitemap.",go:"بررسی کن",checking:"در حال بررسی…",
+limit:"محدودیت مرورگر: به‌خاطر CORS، وضعیت دقیق و هدرها از خود مرورگر همیشه خوانا نیست؛ برای هدرها از API عمومی رایگان HackerTarget استفاده می‌شود و تاریخ انقضای SSL از مرورگر قابل خواندن نیست (نسخه CLI پروژه آن را کامل چک می‌کند).",
+healthy:"سایت سالم است ✅",issues:"چند مورد نیاز به توجه دارد ⚠️",down:"سایت در دسترس نیست ❌",
+up:"دسترسی و سرعت پاسخ",head:"درخواست HEAD",robots:"robots.txt",sitemap:"sitemap.xml",headers:"هدرهای امنیتی",https:"HTTPS",
+ms:"میلی‌ثانیه",reachable:"پاسخ داد (مرورگر به‌خاطر CORS کد دقیق را نشان نمی‌دهد)",unreachable:"پاسخی نیامد",found:"پیدا شد",notfound:"پیدا نشد یا CORS اجازه خواندن نداد",
+present:"موجود",missing:"ناموجود",scoreH:"امتیاز هدرها",viaApi:"از طریق API عمومی HackerTarget خوانده شد",apiFail:"API هدرها پاسخ نداد؛ بعداً دوباره تلاش کنید",
+httpsOk:"آدرس با HTTPS است",httpsBad:"آدرس HTTPS نیست؛ ریدایرکت به HTTPS توصیه می‌شود",
+foot:'ساخته‌شده با ❤️ توسط <a href="https://github.com/Shayanmonavari1388">Shayan Monavari</a> — بخشی از اکوسیستم Sh.M · <a href="https://github.com/Shayanmonavari1388/shm-sitepulse">کد منبع در گیت‌هاب</a>'},
+en:{dir:"ltr",sub:"Check your site's health and SEO basics in the browser: uptime, response time, security headers, robots and sitemap.",go:"Check",checking:"Checking…",
+limit:"Browser limits: due to CORS the exact status code and headers are not always readable from the browser; headers are fetched via the free public HackerTarget API, and the SSL expiry date cannot be read in-browser (the project's CLI checks it fully).",
+healthy:"Site is healthy ✅",issues:"A few things need attention ⚠️",down:"Site is unreachable ❌",
+up:"Reachability & response time",head:"HEAD request",robots:"robots.txt",sitemap:"sitemap.xml",headers:"Security headers",https:"HTTPS",
+ms:"ms",reachable:"Responded (browser hides the exact code due to CORS)",unreachable:"No response",found:"Found",notfound:"Not found, or CORS blocked reading it",
+present:"present",missing:"missing",scoreH:"Header score",viaApi:"Read via the public HackerTarget API",apiFail:"Header API did not respond; try again later",
+httpsOk:"URL uses HTTPS",httpsBad:"URL is not HTTPS; redirecting to HTTPS is recommended",
+foot:'Built with ❤️ by <a href="https://github.com/Shayanmonavari1388">Shayan Monavari</a> — part of the Sh.M ecosystem · <a href="https://github.com/Shayanmonavari1388/shm-sitepulse">Source on GitHub</a>'}};
+let lang=localStorage.getItem("sp-lang")||"fa";
+const $=id=>document.getElementById(id);
+function applyLang(){const t=T[lang];document.documentElement.lang=lang;document.documentElement.dir=t.dir;
+$("sub").textContent=t.sub;$("go").textContent=t.go;$("limit").textContent=t.limit;$("foot").innerHTML=t.foot;
+$("langBtn").textContent=lang==="fa"?"English":"فارسی";localStorage.setItem("sp-lang",lang)}
+$("langBtn").onclick=()=>{lang=lang==="fa"?"en":"fa";applyLang()};
+applyLang();
+
+function normalize(v){v=v.trim();if(!/^https?:\/\//i.test(v))v="https://"+v;return new URL(v)}
+async function timedFetch(url,opts={}){const t0=performance.now();
+try{const r=await fetch(url,{mode:"no-cors",cache:"no-store",...opts});return{ok:true,ms:Math.round(performance.now()-t0),type:r.type}}
+catch(e){return{ok:false,ms:Math.round(performance.now()-t0)}}}
+async function corsText(url){try{const r=await fetch(url,{cache:"no-store"});return{ok:r.ok,status:r.status,text:await r.text()}}catch(e){return{ok:false}}}
+const SEC=[["strict-transport-security","HSTS"],["content-security-policy","CSP"],["x-frame-options","X-Frame-Options"],["x-content-type-options","nosniff"],["referrer-policy","Referrer-Policy"],["permissions-policy","Permissions-Policy"]];
+
+$("f").addEventListener("submit",async e=>{e.preventDefault();const t=T[lang];
+let u;try{u=normalize($("url").value)}catch(_){$("url").focus();return}
+$("go").disabled=true;$("go").textContent=t.checking;$("result").hidden=true;
+const origin=u.origin;
+const [get,head,robots,sitemap,api]=await Promise.all([
+timedFetch(u.href),timedFetch(u.href,{method:"HEAD"}),
+corsText(origin+"/robots.txt"),corsText(origin+"/sitemap.xml"),
+corsText("https://api.hackertarget.com/httpheaders/?q="+encodeURIComponent(u.href))]);
+let score=0;const items=[];
+const add=(title,cls,body)=>items.push(`<div class="item"><h3 class="${cls}">${title}</h3><p>${body}</p></div>`);
+if(get.ok){score+=35;add(t.up,"ok",`${t.reachable}<br>${get.ms} ${t.ms}`)}else add(t.up,"bad",t.unreachable);
+if(head.ok){score+=10;add(t.head,"ok",`${t.reachable}<br>${head.ms} ${t.ms}`)}else add(t.head,"bad",t.unreachable);
+if(u.protocol==="https:"){score+=15;add(t.https,"ok",t.httpsOk)}else add(t.https,"warn",t.httpsBad);
+if(robots.ok){score+=10;add(t.robots,"ok",t.found)}else add(t.robots,"warn",t.notfound);
+if(sitemap.ok){score+=10;add(t.sitemap,"ok",t.found)}else add(t.sitemap,"warn",t.notfound);
+if(api.ok&&api.text&&!/error/i.test(api.text.slice(0,60))){
+const low=api.text.toLowerCase();let got=0;const lines=SEC.map(([h,name])=>{const has=low.includes(h+":");if(has)got++;return `${has?"✅":"❌"} ${name}: ${has?t.present:t.missing}`});
+score+=Math.round(20*got/SEC.length);
+add(t.headers,got>=5?"ok":got>=3?"warn":"bad",`${t.scoreH}: ${got}/${SEC.length}<br>${lines.join("<br>")}<br><small>${t.viaApi}</small>`);
+}else add(t.headers,"warn",t.apiFail);
+score=Math.min(100,score);
+$("ring").style.setProperty("--p",score);$("scoreNum").textContent=score;
+$("verdict").textContent=!get.ok?t.down:score>=80?t.healthy:t.issues;
+$("target").textContent=u.href;$("grid").innerHTML=items.join("");
+$("result").hidden=false;$("go").disabled=false;$("go").textContent=t.go;});
+</script>
+</body>
+</html>
