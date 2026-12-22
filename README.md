@@ -1,8 +1,58 @@
 # Sh.M SitePulse
 
+🌐 **وب‌سایت زنده / Live website:** https://shayanmonavari1388.github.io/shm-sitepulse/
+⬇️ **دانلود مستقیم ZIP / Download ZIP:** https://github.com/Shayanmonavari1388/shm-sitepulse/archive/refs/heads/main.zip
+
+---
+
 ## فارسی
 
-**Sh.M SitePulse** ابزار مانیتورینگ سلامت و سئوی سایت‌هاست؛ برای اینکه هر روز در چند ثانیه بفهمی سایت‌هایت سالم‌اند یا نه.
+**Sh.M SitePulse** ابزار مانیتورینگ سلامت و سئوی سایت‌هاست؛ برای اینکه هر روز در چند ثانیه بفهمی سایت‌هایت سالم‌اند یا نه. دو نسخه دارد: نسخه وب (بدون نصب، در مرورگر) و نسخه CLI (کامل‌تر، روی کامپیوتر خودت).
+
+### استفاده از وب‌سایت (بدون دانلود و نصب)
+برو به https://shayanmonavari1388.github.io/shm-sitepulse/ ، آدرس سایتت را وارد کن و «بررسی کن» را بزن. آپ‌تایم، سرعت پاسخ، هدرهای امنیتی، robots و sitemap را همان‌جا می‌بینی. به‌خاطر محدودیت CORS مرورگر، کد دقیق وضعیت و تاریخ انقضای SSL در وب خوانا نیست؛ برای آن‌ها نسخه CLI را دانلود کن.
+
+### دانلود
+**روش ۱ — فایل ZIP:** از این لینک دانلود و از حالت فشرده خارج کن:
+https://github.com/Shayanmonavari1388/shm-sitepulse/archive/refs/heads/main.zip
+
+**روش ۲ — با Git:**
+```bash
+git clone https://github.com/Shayanmonavari1388/shm-sitepulse.git
+cd shm-sitepulse
+```
+
+### پیش‌نیازها
+- Python نسخه **3.12 یا بالاتر** (از https://www.python.org/downloads/ )
+- هیچ وابستگی خارجی ندارد؛ فقط کتابخانه استاندارد پایتون.
+
+### نصب
+**روش ۱ — نصب با pip** (دستور `sitepulse` در کل سیستم در دسترس می‌شود):
+```bash
+pip install .
+```
+
+**روش ۲ — بدون نصب، اجرای مستقیم** از داخل پوشه پروژه:
+```bash
+PYTHONPATH=src python3 -m sitepulse check https://exploreworld.ir --lang fa
+```
+در ویندوز (PowerShell):
+```powershell
+$env:PYTHONPATH="src"; python -m sitepulse check https://exploreworld.ir --lang fa
+```
+
+### نحوه اجرا (مثال واقعی)
+```bash
+# بررسی کامل یک سایت به فارسی
+sitepulse check https://exploreworld.ir --lang fa
+
+# بررسی به انگلیسی
+sitepulse check https://example.com --lang en
+
+# تاریخچه چک‌های قبلی یک سایت (ذخیره‌شده در SQLite)
+sitepulse history https://exploreworld.ir --lang fa
+```
+اگر بدون نصب اجرا می‌کنی، به‌جای `sitepulse` از `PYTHONPATH=src python3 -m sitepulse` استفاده کن.
 
 ### چه چیزهایی را چک می‌کند؟
 - ✅ آپ‌تایم و وضعیت HTTP (GET و HEAD، مقایسه هر دو)
@@ -12,14 +62,6 @@
 - ⏱️ سرعت پاسخ (میلی‌ثانیه)
 - 💾 ذخیره تاریخچه چک‌ها در SQLite
 - 🌐 رابط فارسی (RTL) و انگلیسی
-
-### اجرا
-```bash
-cd sitepulse
-PYTHONPATH=src python3 -m sitepulse check https://exploreworld.ir --lang fa
-PYTHONPATH=src python3 -m sitepulse check https://example.com --lang en
-PYTHONPATH=src python3 -m sitepulse history https://exploreworld.ir --lang fa
-```
 
 ### تست
 ```bash
@@ -36,21 +78,69 @@ src/sitepulse/
   checks/
     http_check.py   # وضعیت، HEAD/GET، هدرهای امنیتی، robots/sitemap، سرعت
     ssl_check.py    # گواهی SSL و TLS
+docs/index.html     # نسخه وب فارسی RTL / انگلیسی (GitHub Pages)
 ```
-بدون وابستگی خارجی: فقط کتابخانه استاندارد Python 3.12+.
 
 ### نقشه راه
 - [x] چک HTTP/HEAD/SSL/هدرها/robots/sitemap + SQLite + CLI فارسی/انگلیسی
+- [x] نسخه وب روی GitHub Pages
 - [ ] چک دوره‌ای خودکار و هشدار (تلگرام/ایمیل)
 - [ ] داشبورد وب RTL با نمودار آپ‌تایم و سرعت
 - [ ] چک سئو: عنوان، متا، canonical، hreflang، schema
 - [ ] گزارش روزانه خودکار برای همه سایت‌ها
 
+بخشی از اکوسیستم **Sh.M** — ساخته‌شده توسط Shayan Monavari.
+
 ---
 
 ## English
 
-**Sh.M SitePulse** is a website health & SEO monitoring tool: check in seconds whether your sites are healthy.
+**Sh.M SitePulse** is a website health & SEO monitoring tool: check in seconds whether your sites are healthy. It comes in two versions: a web version (no install, in your browser) and a fuller CLI version for your own computer.
+
+### Use the website (no download or install)
+Go to https://shayanmonavari1388.github.io/shm-sitepulse/ , enter your site's URL and hit "Check". You get uptime, response time, security headers, robots and sitemap right there. Due to browser CORS limits, the exact status code and SSL expiry date are not readable on the web; download the CLI for those.
+
+### Download
+**Option 1 — ZIP file:** download and extract:
+https://github.com/Shayanmonavari1388/shm-sitepulse/archive/refs/heads/main.zip
+
+**Option 2 — with Git:**
+```bash
+git clone https://github.com/Shayanmonavari1388/shm-sitepulse.git
+cd shm-sitepulse
+```
+
+### Requirements
+- **Python 3.12 or newer** (https://www.python.org/downloads/)
+- Zero external dependencies — Python standard library only.
+
+### Install
+**Option 1 — install with pip** (makes the `sitepulse` command available system-wide):
+```bash
+pip install .
+```
+
+**Option 2 — run directly without installing**, from the project folder:
+```bash
+PYTHONPATH=src python3 -m sitepulse check https://example.com --lang en
+```
+On Windows (PowerShell):
+```powershell
+$env:PYTHONPATH="src"; python -m sitepulse check https://example.com --lang en
+```
+
+### Usage (real examples)
+```bash
+# Full check of a site, in English
+sitepulse check https://example.com --lang en
+
+# Check in Persian
+sitepulse check https://exploreworld.ir --lang fa
+
+# Previous check history for a site (stored in SQLite)
+sitepulse history https://example.com --lang en
+```
+If you run without installing, replace `sitepulse` with `PYTHONPATH=src python3 -m sitepulse`.
 
 ### What it checks
 - ✅ Uptime & HTTP status (GET and HEAD, compared)
@@ -61,25 +151,30 @@ src/sitepulse/
 - 💾 Check history in SQLite
 - 🌐 Persian (RTL) and English interface
 
-### Run
-```bash
-cd sitepulse
-PYTHONPATH=src python3 -m sitepulse check https://example.com --lang en
-PYTHONPATH=src python3 -m sitepulse history https://example.com --lang en
-```
-
 ### Test
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
 
-Modular architecture, zero external dependencies — Python 3.12+ standard library only.
+### Modular architecture
+```
+src/sitepulse/
+  cli.py            # command-line interface
+  db.py             # SQLite: sites and check history
+  i18n.py           # Persian/English + RTL direction
+  report.py         # text report
+  checks/
+    http_check.py   # status, HEAD/GET, security headers, robots/sitemap, speed
+    ssl_check.py    # SSL certificate and TLS
+docs/index.html     # bilingual web version (GitHub Pages)
+```
+
+### Roadmap
+- [x] HTTP/HEAD/SSL/headers/robots/sitemap checks + SQLite + FA/EN CLI
+- [x] Web version on GitHub Pages
+- [ ] Automatic periodic checks and alerts (Telegram/email)
+- [ ] RTL web dashboard with uptime/speed charts
+- [ ] SEO checks: title, meta, canonical, hreflang, schema
+- [ ] Automatic daily report for all sites
 
 Part of the **Sh.M** ecosystem by Shayan Monavari.
-
-### وب‌سایت
-نسخه وب (فارسی RTL / انگلیسی) در `docs/index.html` است و روی GitHub Pages منتشر می‌شود: https://shayanmonavari1388.github.io/shm-sitepulse/
-
-## English
-
-**Sh.M SitePulse** monitors website health and SEO basics: uptime (GET/HEAD), SSL expiry, security headers with a score, robots.txt, sitemap.xml and response time — CLI (Python 3.12+, stdlib only, SQLite history) plus a bilingual web version in `docs/index.html`, live at https://shayanmonavari1388.github.io/shm-sitepulse/
