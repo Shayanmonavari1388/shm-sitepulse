@@ -52,7 +52,11 @@ sitepulse check https://example.com --lang en
 
 # تاریخچه چک‌های قبلی یک سایت (ذخیره‌شده در SQLite)
 sitepulse history https://exploreworld.ir --lang fa
+
+# چک همه سایت‌ها از فایل کانفیگ + گزارش خلاصه (سالم/مشکل‌دار، میانگین سرعت، هشدار SSL)
+sitepulse check-all --config sites.example.json --lang fa
 ```
+فایل کانفیگ می‌تواند JSON، TOML یا متن ساده باشد (نمونه آماده: `sites.example.json`؛ در JSON هر سایت یا یک آدرس است یا `{"name": "نام", "url": "آدرس"}`، در فایل متنی هر خط یک آدرس و خط‌های `#` توضیح‌اند). خروجی JSON با `--json` هم شامل بخش `summary` است و اگر سایتی مشکل داشته باشد کد خروج ۱ برمی‌گردد تا در اسکریپت‌ها و cron قابل استفاده باشد.
 اگر بدون نصب اجرا می‌کنی، به‌جای `sitepulse` از `PYTHONPATH=src python3 -m sitepulse` استفاده کن.
 
 ### چه چیزهایی را چک می‌کند؟
@@ -62,6 +66,8 @@ sitepulse history https://exploreworld.ir --lang fa
 - `robots.txt` و `sitemap.xml` (وجود و سلامت ساختار)
 - ⏱سرعت پاسخ (میلی‌ثانیه)
 - ذخیره تاریخچه چک‌ها در SQLite
+- چک چند سایت از یک فایل کانفیگ (JSON/TOML/متن) با دستور `check-all`
+- گزارش خلاصه همه سایت‌ها: تعداد سالم/مشکل‌دار، میانگین و کندترین سرعت پاسخ، هشدار نزدیک‌شدن انقضای SSL
 - رابط فارسی (RTL) و انگلیسی
 
 ### تست
@@ -75,7 +81,8 @@ src/sitepulse/
   cli.py            # رابط خط فرمان
   db.py             # SQLite: سایت‌ها و تاریخچه چک‌ها
   i18n.py           # فارسی/انگلیسی + جهت RTL
-  report.py         # گزارش متنی
+  config.py         # بارگذاری لیست سایت‌ها از JSON/TOML/متن
+  report.py         # گزارش متنی + گزارش خلاصه همه سایت‌ها
   checks/
     http_check.py   # وضعیت، HEAD/GET، هدرهای امنیتی، robots/sitemap، سرعت
     ssl_check.py    # گواهی SSL و TLS
@@ -85,6 +92,7 @@ docs/index.html     # نسخه وب فارسی RTL / انگلیسی (GitHub Page
 ### نقشه راه
 - [x] چک HTTP/HEAD/SSL/هدرها/robots/sitemap + SQLite + CLI فارسی/انگلیسی
 - [x] نسخه وب روی GitHub Pages
+- [x] چک چند سایت از فایل کانفیگ + گزارش خلاصه همه سایت‌ها
 - [ ] چک دوره‌ای خودکار و هشدار (تلگرام/ایمیل)
 - [ ] داشبورد وب RTL با نمودار آپ‌تایم و سرعت
 - [ ] چک سئو: عنوان، متا، canonical، hreflang، schema
@@ -140,7 +148,11 @@ sitepulse check https://exploreworld.ir --lang fa
 
 # Previous check history for a site (stored in SQLite)
 sitepulse history https://example.com --lang en
+
+# Check every site from a config file + summary report (healthy/problems, avg speed, SSL warnings)
+sitepulse check-all --config sites.example.json --lang en
 ```
+The config file can be JSON, TOML or plain text (ready example: `sites.example.json`; in JSON each site is either a URL string or `{"name": "...", "url": "..."}`, in text files one URL per line and `#` lines are comments). `--json` output includes a `summary` block, and the exit code is 1 when any site has a problem, so it works in scripts and cron.
 If you run without installing, replace `sitepulse` with `PYTHONPATH=src python3 -m sitepulse`.
 
 ### What it checks
@@ -150,6 +162,8 @@ If you run without installing, replace `sitepulse` with `PYTHONPATH=src python3 
 - `robots.txt` and `sitemap.xml` (presence & basic validity)
 - ⏱Response time (ms)
 - Check history in SQLite
+- Multi-site checks from one config file (JSON/TOML/text) via `check-all`
+- All-sites summary report: healthy/problem counts, average & slowest response time, SSL-expiry warnings
 - Persian (RTL) and English interface
 
 ### Test
@@ -163,7 +177,8 @@ src/sitepulse/
   cli.py            # command-line interface
   db.py             # SQLite: sites and check history
   i18n.py           # Persian/English + RTL direction
-  report.py         # text report
+  config.py         # load the site list from JSON/TOML/text
+  report.py         # text report + all-sites summary report
   checks/
     http_check.py   # status, HEAD/GET, security headers, robots/sitemap, speed
     ssl_check.py    # SSL certificate and TLS
@@ -173,6 +188,7 @@ docs/index.html     # bilingual web version (GitHub Pages)
 ### Roadmap
 - [x] HTTP/HEAD/SSL/headers/robots/sitemap checks + SQLite + FA/EN CLI
 - [x] Web version on GitHub Pages
+- [x] Multi-site config checks + all-sites summary report
 - [ ] Automatic periodic checks and alerts (Telegram/email)
 - [ ] RTL web dashboard with uptime/speed charts
 - [ ] SEO checks: title, meta, canonical, hreflang, schema

@@ -49,3 +49,83 @@ def format_report(http: HttpResult, ssl_result: SslResult | None, lang: str = "f
     )
     lines.append(t(lang, "overall_ok" if healthy else "overall_bad"))
     return "\n".join(lines)
+
+
+# --- Summary report for a multi-site run -----------------------------------
+
+SSL_WARN_DAYS = 14
+
+
+def _is_healthy(http: HttpResult, ssl_result: SslResult | None) -> bool:
+    return (
+        http.ok
+        and not http.head_mismatch
+        and (ssl_result is None or ssl_result.ok or ssl_result.error == "not-https")
+    )
+
+
+def summarize(results: list[tuple[str, HttpResult, SslResult | None]]) -> dict:
+    """Aggregate stats for a list of (label, http, ssl) check results."""
+    total = len(results)
+    healthy = sum(1 for _label, http, ssl_r in results if _is_healthy(http, ssl_r))
+    times = [http.response_ms for _l, http, _s in results if http.response_ms is not None]
+    slowest = None
+    if times:
+        label, http, _s = max(
+            (r for r in results if r[1].response_ms is not None),
+            key=lambda r: r[1].response_ms,
+        )
+        slowest = {"label": label, "url": http.url, "response_ms": http.response_ms}
+    ssl_warnings = [
+        {"label": label, "url": http.url, "days_left": ssl_r.days_left}
+        for label, http, ssl_r in results
+        if ssl_r is not None
+        and ssl_r.days_left is not None
+        and ssl_r.days_left <= SSL_WARN_DAYS
+    ]
+    return {
+        "total": total,
+        "healthy": healthy,
+        "problems": total - healthy,
+        "avg_response_ms": round(sum(times) / len(times), 1) if times else None,
+        "slowest": slowest,
+        "ssl_warnings": ssl_warnings,
+    }
+
+
+def format_summary(
+    results: list[tuple[str, HttpResult, SslResult | None]], lang: str = "fa"
+) -> str:
+    """One line per site plus totals, average speed and SSL warnings."""
+    stats = summarize(results)
+    lines = [f"📋 {t(lang, 'summary_title')} ({stats['total']})"]
+    for label, http, ssl_result in results:
+        mark = "✅" if _is_healthy(http, ssl_result) else "❌"
+        if http.error:
+            lines.append(f"{mark} {label} — {http.url} — {t(lang, 'error')}: {http.error}")
+            continue
+        ssl_part = ""
+        if ssl_result is not None and ssl_result.days_left is not None:
+            ssl_part = f"  SSL {ssl_result.days_left}{t(lang, 'days_short')}"
+        lines.append(
+            f"{mark} {label} — HTTP {http.status_code}"
+            f"  {http.response_ms}{t(lang, 'ms')}"
+            f"  {t(lang, 'security_short')} {http.security_score}/100{ssl_part}"
+            f"  {http.url}"
+        )
+    lines.append(
+        f"{t(lang, 'summary_healthy')}: {stats['healthy']}/{stats['total']}"
+        f"  ·  {t(lang, 'summary_problems')}: {stats['problems']}"
+    )
+    if stats["avg_response_ms"] is not None:
+        lines.append(
+            f"{t(lang, 'summary_avg')}: {stats['avg_response_ms']} {t(lang, 'ms')}"
+            f"  ·  {t(lang, 'summary_slowest')}: {stats['slowest']['label']}"
+            f" ({stats['slowest']['response_ms']} {t(lang, 'ms')})"
+        )
+    for warning in stats["ssl_warnings"]:
+        lines.append(
+            f"⚠️ {t(lang, 'summary_ssl_warn')}: {warning['label']}"
+            f" — {warning['days_left']} {t(lang, 'ssl_days_left')}"
+        )
+    return "\n".join(lines)
