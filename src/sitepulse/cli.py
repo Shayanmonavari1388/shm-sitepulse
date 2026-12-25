@@ -1,4 +1,4 @@
-"""Command line interface: check / check-all / history / alert-test."""
+"""Command line interface: check / check-all / seo / dashboard / history / alert-test."""
 
 from __future__ import annotations
 
@@ -17,11 +17,13 @@ from .alerts import (
     telegram_config_from_env,
 )
 from .checks.http_check import check_http
+from .checks.seo_check import check_seo
 from .checks.ssl_check import check_ssl
+from .dashboard import write_dashboard
 from .config import SiteConfig, load_config, normalize_url
 from .db import Database
 from .i18n import t
-from .report import format_report, format_summary, summarize
+from .report import format_report, format_seo_report, format_summary, summarize
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -40,6 +42,8 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("url")
     check.add_argument("--json", action="store_true", help="JSON output")
     check.add_argument("--no-save", action="store_true", help="Do not save to database")
+    check.add_argument("--seo", action="store_true",
+                       help="Also run the SEO check / چک سئو هم انجام شود")
     _add_alert_args(check)
 
     check_all = sub.add_parser(
@@ -64,6 +68,20 @@ def build_parser() -> argparse.ArgumentParser:
                             help="Send the test via Telegram")
     alert_test.add_argument("--alert-email", action="store_true",
                             help="Send the test via email (SMTP)")
+
+    seo = sub.add_parser("seo", parents=[common],
+                         help="SEO check: title, meta, canonical, hreflang, schema / چک سئو")
+    seo.add_argument("url")
+    seo.add_argument("--json", action="store_true", help="JSON output")
+
+    dashboard = sub.add_parser(
+        "dashboard", parents=[common],
+        help="Build the RTL web dashboard from check history / ساخت داشبورد وب",
+    )
+    dashboard.add_argument("--output", default="dashboard.html",
+                           help="Output HTML file (default: dashboard.html)")
+    dashboard.add_argument("--points", type=int, default=50,
+                           help="Response-time points per chart (default: 50)")
 
     history = sub.add_parser("history", parents=[common], help="Show check history / تاریخچه چک‌ها")
     history.add_argument("url")
@@ -140,15 +158,20 @@ def main(argv: list[str] | None = None) -> int:
             return 2
         url = normalize_url(args.url)
         http, ssl_result = _check_one(SiteConfig(url=url))
+        seo_result = check_seo(http.final_url or url) if args.seo else None
         alerts, delivery = _run_alerts([(url, http, ssl_result)], args)
         if args.json:
-            print(json.dumps(
-                {"http": asdict(http), "ssl": asdict(ssl_result),
-                 "alerts": [asdict(a) for a in alerts],
-                 "alert_delivery": delivery},
-                ensure_ascii=False, indent=2))
+            payload = {"http": asdict(http), "ssl": asdict(ssl_result),
+                       "alerts": [asdict(a) for a in alerts],
+                       "alert_delivery": delivery}
+            if seo_result is not None:
+                payload["seo"] = asdict(seo_result)
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
         else:
             print(format_report(http, ssl_result, lang=args.lang))
+            if seo_result is not None:
+                print()
+                print(format_seo_report(seo_result, lang=args.lang))
             _print_alert_result(alerts, delivery, args)
         if not args.no_save:
             db = Database(args.db)
@@ -236,6 +259,27 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"❌ {t(args.lang, 'alert_failed')}: email — {exc}",
                       file=sys.stderr)
         return 2 if failed else 0
+
+    if args.command == "seo":
+        url = normalize_url(args.url)
+        seo_result = check_seo(url)
+        if args.json:
+            print(json.dumps(asdict(seo_result), ensure_ascii=False, indent=2))
+        else:
+            print(format_seo_report(seo_result, lang=args.lang))
+        if seo_result.error and seo_result.status_code is None:
+            return 1
+        return 0 if seo_result.score >= 70 and not seo_result.noindex else 1
+
+    if args.command == "dashboard":
+        try:
+            out = write_dashboard(args.db, args.output, lang=args.lang,
+                                  points=args.points)
+        except OSError as exc:
+            print(f"❌ {exc}", file=sys.stderr)
+            return 2
+        print(f"📊 {t(args.lang, 'dashboard_saved')}: {out}")
+        return 0
 
     if args.command == "history":
         url = normalize_url(args.url)

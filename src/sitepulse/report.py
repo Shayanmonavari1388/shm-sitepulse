@@ -3,8 +3,54 @@
 from __future__ import annotations
 
 from .checks.http_check import HttpResult
+from .checks.seo_check import SeoResult
 from .checks.ssl_check import SslResult
 from .i18n import t
+
+_LEVEL_MARKS = {"ok": "✅", "warn": "⚠️", "bad": "❌"}
+
+
+def format_seo_report(seo: SeoResult, lang: str = "fa") -> str:
+    """Human-readable SEO report with score and translated findings."""
+    lines = [f"🔎 {t(lang, 'seo_title')}: {seo.final_url or seo.url}"]
+    if seo.error and seo.status_code is None:
+        lines.append(f"❌ {t(lang, 'error')}: {seo.error}")
+        return "\n".join(lines)
+    if seo.error:
+        lines.append(f"⚠️ {t(lang, 'error')}: {seo.error}")
+    lines.append(f"{t(lang, 'seo_score')}: {seo.score}/100")
+    if seo.title:
+        lines.append(
+            f"{t(lang, 'seo_page_title')} ({seo.title_length} {t(lang, 'seo_chars')}): {seo.title}"
+        )
+    else:
+        lines.append(f"{t(lang, 'seo_page_title')}: {t(lang, 'seo_not_set')}")
+    if seo.meta_description:
+        lines.append(
+            f"{t(lang, 'seo_meta_description')} "
+            f"({seo.description_length} {t(lang, 'seo_chars')}): {seo.meta_description}"
+        )
+    else:
+        lines.append(f"{t(lang, 'seo_meta_description')}: {t(lang, 'seo_not_set')}")
+    lines.append(
+        f"{t(lang, 'seo_canonical')}: {seo.canonical or t(lang, 'seo_not_set')}"
+    )
+    if seo.hreflangs:
+        langs = ", ".join(item["lang"] for item in seo.hreflangs)
+        lines.append(f"{t(lang, 'seo_hreflang')}: {langs}")
+    else:
+        lines.append(f"{t(lang, 'seo_hreflang')}: {t(lang, 'seo_not_set')}")
+    if seo.schema_types:
+        lines.append(f"{t(lang, 'seo_schema')}: {', '.join(seo.schema_types)}")
+    else:
+        lines.append(f"{t(lang, 'seo_schema')}: {t(lang, 'seo_not_set')}")
+    robots = seo.robots_meta or seo.x_robots_tag
+    if robots:
+        lines.append(f"{t(lang, 'seo_robots_meta')}: {robots}")
+    for finding in seo.findings:
+        mark = _LEVEL_MARKS.get(finding["level"], "•")
+        lines.append(f"{mark} {t(lang, finding['code'])}")
+    return "\n".join(lines)
 
 
 def format_report(http: HttpResult, ssl_result: SslResult | None, lang: str = "fa") -> str:

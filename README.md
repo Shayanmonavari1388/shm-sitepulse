@@ -55,6 +55,15 @@ sitepulse history https://exploreworld.ir --lang fa
 
 # چک همه سایت‌ها از فایل کانفیگ + گزارش خلاصه (سالم/مشکل‌دار، میانگین سرعت، هشدار SSL)
 sitepulse check-all --config sites.example.json --lang fa
+
+# چک سئو: عنوان، متا دیسکریپشن، canonical، hreflang، اسکیما JSON-LD و noindex + امتیاز از ۱۰۰
+sitepulse seo https://exploreworld.ir --lang fa
+
+# چک سلامت + سئو با هم در یک گزارش
+sitepulse check https://exploreworld.ir --seo --lang fa
+
+# داشبورد وب RTL از تاریخچه چک‌ها (یک فایل HTML مستقل با نمودار آپ‌تایم و سرعت)
+sitepulse dashboard --output dashboard.html --lang fa
 ```
 فایل کانفیگ می‌تواند JSON، TOML یا متن ساده باشد (نمونه آماده: `sites.example.json`؛ در JSON هر سایت یا یک آدرس است یا `{"name": "نام", "url": "آدرس"}`، در فایل متنی هر خط یک آدرس و خط‌های `#` توضیح‌اند). خروجی JSON با `--json` هم شامل بخش `summary` است و اگر سایتی مشکل داشته باشد کد خروج ۱ برمی‌گردد تا در اسکریپت‌ها و cron قابل استفاده باشد.
 اگر بدون نصب اجرا می‌کنی، به‌جای `sitepulse` از `PYTHONPATH=src python3 -m sitepulse` استفاده کن.
@@ -92,6 +101,8 @@ sitepulse check-all --config sites.json --alert-telegram --alert-email --lang fa
 - چک چند سایت از یک فایل کانفیگ (JSON/TOML/متن) با دستور `check-all`
 - گزارش خلاصه همه سایت‌ها: تعداد سالم/مشکل‌دار، میانگین و کندترین سرعت پاسخ، هشدار نزدیک‌شدن انقضای SSL
 - هشدار تلگرام و ایمیل (SMTP) وقتی سایتی پایین است یا SSL نزدیک انقضاست + دستور `alert-test`
+- چک سئو با دستور `seo`: عنوان و طول آن، متا دیسکریپشن، canonical، hreflang، اسکیمای JSON-LD (با `@type`ها)، متای robots/noindex + امتیاز سئو از ۱۰۰ و یافته‌های فارسی/انگلیسی؛ با `--seo` به گزارش `check` هم اضافه می‌شود
+- داشبورد وب RTL با دستور `dashboard`: از تاریخچه SQLite یک فایل HTML مستقل و تیره می‌سازد؛ برای هر سایت آپ‌تایم ٪، میانگین و آخرین زمان پاسخ، آخرین وضعیت و نمودار زمان پاسخ (SVG داخلی، بدون کتابخانه و بدون اینترنت)
 - رابط فارسی (RTL) و انگلیسی
 
 ### تست
@@ -107,10 +118,12 @@ src/sitepulse/
   i18n.py           # فارسی/انگلیسی + جهت RTL
   config.py         # بارگذاری لیست سایت‌ها از JSON/TOML/متن
   alerts.py         # هشدار تلگرام و ایمیل (SMTP) برای سایت پایین/SSL
-  report.py         # گزارش متنی + گزارش خلاصه همه سایت‌ها
+  dashboard.py      # داشبورد وب RTL (HTML مستقل + نمودار SVG) از تاریخچه
+  report.py         # گزارش متنی + گزارش خلاصه همه سایت‌ها + گزارش سئو
   checks/
     http_check.py   # وضعیت، HEAD/GET، هدرهای امنیتی، robots/sitemap، سرعت
     ssl_check.py    # گواهی SSL و TLS
+    seo_check.py    # عنوان، متا، canonical، hreflang، اسکیما، noindex + امتیاز
 docs/index.html     # نسخه وب فارسی RTL / انگلیسی (GitHub Pages)
 ```
 
@@ -119,9 +132,9 @@ docs/index.html     # نسخه وب فارسی RTL / انگلیسی (GitHub Page
 - [x] نسخه وب روی GitHub Pages
 - [x] چک چند سایت از فایل کانفیگ + گزارش خلاصه همه سایت‌ها
 - [x] هشدار تلگرام و ایمیل (سایت پایین، HEAD خراب، SSL نزدیک انقضا) + alert-test
+- [x] داشبورد وب RTL با نمودار آپ‌تایم و سرعت (دستور `dashboard`)
+- [x] چک سئو: عنوان، متا، canonical، hreflang، schema (دستور `seo`)
 - [ ] چک دوره‌ای خودکار داخلی
-- [ ] داشبورد وب RTL با نمودار آپ‌تایم و سرعت
-- [ ] چک سئو: عنوان، متا، canonical، hreflang، schema
 - [ ] گزارش روزانه خودکار برای همه سایت‌ها
 
 بخشی از اکوسیستم **Sh.M** — ساخته‌شده توسط Shayan Monavari.
@@ -177,6 +190,15 @@ sitepulse history https://example.com --lang en
 
 # Check every site from a config file + summary report (healthy/problems, avg speed, SSL warnings)
 sitepulse check-all --config sites.example.json --lang en
+
+# SEO check: title, meta description, canonical, hreflang, JSON-LD schema, noindex + score /100
+sitepulse seo https://example.com --lang en
+
+# Health + SEO together in one report
+sitepulse check https://example.com --seo --lang en
+
+# RTL web dashboard from check history (one self-contained HTML file with uptime/speed charts)
+sitepulse dashboard --output dashboard.html --lang en
 ```
 The config file can be JSON, TOML or plain text (ready example: `sites.example.json`; in JSON each site is either a URL string or `{"name": "...", "url": "..."}`, in text files one URL per line and `#` lines are comments). `--json` output includes a `summary` block, and the exit code is 1 when any site has a problem, so it works in scripts and cron.
 If you run without installing, replace `sitepulse` with `PYTHONPATH=src python3 -m sitepulse`.
@@ -229,10 +251,12 @@ src/sitepulse/
   i18n.py           # Persian/English + RTL direction
   config.py         # load the site list from JSON/TOML/text
   alerts.py         # Telegram & email (SMTP) alerts for down sites/SSL
-  report.py         # text report + all-sites summary report
+  dashboard.py      # RTL web dashboard (self-contained HTML + SVG charts)
+  report.py         # text report + all-sites summary + SEO report
   checks/
     http_check.py   # status, HEAD/GET, security headers, robots/sitemap, speed
     ssl_check.py    # SSL certificate and TLS
+    seo_check.py    # title, meta, canonical, hreflang, schema, noindex + score
 docs/index.html     # bilingual web version (GitHub Pages)
 ```
 
@@ -241,9 +265,9 @@ docs/index.html     # bilingual web version (GitHub Pages)
 - [x] Web version on GitHub Pages
 - [x] Multi-site config checks + all-sites summary report
 - [x] Telegram & email alerts (site down, broken HEAD, SSL expiring) + alert-test
+- [x] RTL web dashboard with uptime/speed charts (`dashboard` command)
+- [x] SEO checks: title, meta, canonical, hreflang, schema (`seo` command)
 - [ ] Built-in periodic checks
-- [ ] RTL web dashboard with uptime/speed charts
-- [ ] SEO checks: title, meta, canonical, hreflang, schema
 - [ ] Automatic daily report for all sites
 
 Part of the **Sh.M** ecosystem by Shayan Monavari.

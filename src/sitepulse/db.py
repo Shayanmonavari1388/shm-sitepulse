@@ -74,6 +74,56 @@ class Database:
         )
         self.conn.commit()
 
+    def dashboard_data(self, points: int = 50) -> list[dict]:
+        """Per-site aggregates for the dashboard: uptime, response times,
+        latest status and the recent response-time series (oldest first)."""
+        sites = self.conn.execute("SELECT id, url FROM sites ORDER BY url").fetchall()
+        result: list[dict] = []
+        for site in sites:
+            agg = self.conn.execute(
+                """SELECT COUNT(*) AS total,
+                          COALESCE(SUM(ok), 0) AS ok_count,
+                          AVG(response_ms) AS avg_ms
+                   FROM checks WHERE site_id = ?""",
+                (site["id"],),
+            ).fetchone()
+            if not agg["total"]:
+                continue
+            last = self.conn.execute(
+                """SELECT checked_at, ok, status_code, response_ms,
+                          security_score, ssl_days_left
+                   FROM checks WHERE site_id = ? ORDER BY id DESC LIMIT 1""",
+                (site["id"],),
+            ).fetchone()
+            series_rows = self.conn.execute(
+                """SELECT response_ms, ok FROM checks
+                   WHERE site_id = ? AND response_ms IS NOT NULL
+                   ORDER BY id DESC LIMIT ?""",
+                (site["id"], points),
+            ).fetchall()
+            result.append(
+                {
+                    "url": site["url"],
+                    "total_checks": int(agg["total"]),
+                    "ok_checks": int(agg["ok_count"]),
+                    "uptime_percent": round(agg["ok_count"] / agg["total"] * 100, 2),
+                    "avg_response_ms": (
+                        round(agg["avg_ms"], 1) if agg["avg_ms"] is not None else None
+                    ),
+                    "last_checked_at": last["checked_at"],
+                    "last_ok": bool(last["ok"]),
+                    "last_status_code": last["status_code"],
+                    "last_response_ms": last["response_ms"],
+                    "last_security_score": last["security_score"],
+                    "last_ssl_days_left": last["ssl_days_left"],
+                    "series": [
+                        {"response_ms": row["response_ms"], "ok": bool(row["ok"])}
+                        for row in reversed(series_rows)
+                    ],
+                }
+            )
+        return result
+
     def history(self, url: str, limit: int = 10) -> list[sqlite3.Row]:
         return self.conn.execute(
             """SELECT c.checked_at, c.ok, c.status_code, c.head_status,
