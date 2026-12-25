@@ -59,6 +59,29 @@ sitepulse check-all --config sites.example.json --lang fa
 فایل کانفیگ می‌تواند JSON، TOML یا متن ساده باشد (نمونه آماده: `sites.example.json`؛ در JSON هر سایت یا یک آدرس است یا `{"name": "نام", "url": "آدرس"}`، در فایل متنی هر خط یک آدرس و خط‌های `#` توضیح‌اند). خروجی JSON با `--json` هم شامل بخش `summary` است و اگر سایتی مشکل داشته باشد کد خروج ۱ برمی‌گردد تا در اسکریپت‌ها و cron قابل استفاده باشد.
 اگر بدون نصب اجرا می‌کنی، به‌جای `sitepulse` از `PYTHONPATH=src python3 -m sitepulse` استفاده کن.
 
+### هشدار تلگرام و ایمیل 🚨
+اگر سایتی پایین باشد، HEAD با GET فرق داشته باشد یا SSL تا ۱۴ روز دیگر منقضی شود (قابل تنظیم با `--ssl-warn-days`)، SitePulse می‌تواند هشدار بفرستد. اطلاعات حساس فقط از متغیر محیطی خوانده می‌شود، نه از فایل کانفیگ؛ پس کانفیگ را می‌توانی با خیال راحت در گیت نگه داری و توکن/رمز هیچ‌جا چاپ نمی‌شود.
+
+**تلگرام:** از [@BotFather](https://t.me/BotFather) یک ربات بساز، آن را به گروه/کانالت اضافه کن و آی‌دی چت را بگیر، بعد:
+```bash
+export SITEPULSE_TELEGRAM_BOT_TOKEN="توکن ربات"
+export SITEPULSE_TELEGRAM_CHAT_ID="آی‌دی چت"
+sitepulse alert-test --alert-telegram --lang fa   # اول تست کن
+sitepulse check-all --config sites.json --alert-telegram --lang fa
+```
+
+**ایمیل (SMTP):**
+```bash
+export SITEPULSE_SMTP_HOST="smtp.gmail.com"
+export SITEPULSE_SMTP_PORT="587"              # پیش‌فرض 587، با STARTTLS
+export SITEPULSE_SMTP_USER="you@gmail.com"
+export SITEPULSE_SMTP_PASSWORD="رمز برنامه (App Password)"
+export SITEPULSE_SMTP_TO="you@example.com"    # چند گیرنده با کاما جدا می‌شوند
+sitepulse alert-test --alert-email --lang fa
+sitepulse check-all --config sites.json --alert-telegram --alert-email --lang fa
+```
+در ویندوز (PowerShell) به‌جای `export` از `$env:SITEPULSE_TELEGRAM_BOT_TOKEN="..."` استفاده کن. اگر همه سایت‌ها سالم باشند هیچ هشداری ارسال نمی‌شود؛ اگر ارسال هشدار ناموفق باشد کد خروج ۲ برمی‌گردد تا در cron متوجه شوی. خروجی `--json` هم بخش‌های `alerts` و `alert_delivery` دارد. ترکیب با cron یعنی مانیتورینگ خودکار: مثلاً هر ۱۵ دقیقه `check-all` با هر دو هشدار.
+
 ### چه چیزهایی را چک می‌کند؟
 - آپ‌تایم و وضعیت HTTP (GET و HEAD، مقایسه هر دو)
 - گواهی SSL: تاریخ انقضا، روزهای باقی‌مانده، صادرکننده، نسخه TLS
@@ -68,6 +91,7 @@ sitepulse check-all --config sites.example.json --lang fa
 - ذخیره تاریخچه چک‌ها در SQLite
 - چک چند سایت از یک فایل کانفیگ (JSON/TOML/متن) با دستور `check-all`
 - گزارش خلاصه همه سایت‌ها: تعداد سالم/مشکل‌دار، میانگین و کندترین سرعت پاسخ، هشدار نزدیک‌شدن انقضای SSL
+- هشدار تلگرام و ایمیل (SMTP) وقتی سایتی پایین است یا SSL نزدیک انقضاست + دستور `alert-test`
 - رابط فارسی (RTL) و انگلیسی
 
 ### تست
@@ -82,6 +106,7 @@ src/sitepulse/
   db.py             # SQLite: سایت‌ها و تاریخچه چک‌ها
   i18n.py           # فارسی/انگلیسی + جهت RTL
   config.py         # بارگذاری لیست سایت‌ها از JSON/TOML/متن
+  alerts.py         # هشدار تلگرام و ایمیل (SMTP) برای سایت پایین/SSL
   report.py         # گزارش متنی + گزارش خلاصه همه سایت‌ها
   checks/
     http_check.py   # وضعیت، HEAD/GET، هدرهای امنیتی، robots/sitemap، سرعت
@@ -93,7 +118,8 @@ docs/index.html     # نسخه وب فارسی RTL / انگلیسی (GitHub Page
 - [x] چک HTTP/HEAD/SSL/هدرها/robots/sitemap + SQLite + CLI فارسی/انگلیسی
 - [x] نسخه وب روی GitHub Pages
 - [x] چک چند سایت از فایل کانفیگ + گزارش خلاصه همه سایت‌ها
-- [ ] چک دوره‌ای خودکار و هشدار (تلگرام/ایمیل)
+- [x] هشدار تلگرام و ایمیل (سایت پایین، HEAD خراب، SSL نزدیک انقضا) + alert-test
+- [ ] چک دوره‌ای خودکار داخلی
 - [ ] داشبورد وب RTL با نمودار آپ‌تایم و سرعت
 - [ ] چک سئو: عنوان، متا، canonical، hreflang، schema
 - [ ] گزارش روزانه خودکار برای همه سایت‌ها
@@ -155,6 +181,29 @@ sitepulse check-all --config sites.example.json --lang en
 The config file can be JSON, TOML or plain text (ready example: `sites.example.json`; in JSON each site is either a URL string or `{"name": "...", "url": "..."}`, in text files one URL per line and `#` lines are comments). `--json` output includes a `summary` block, and the exit code is 1 when any site has a problem, so it works in scripts and cron.
 If you run without installing, replace `sitepulse` with `PYTHONPATH=src python3 -m sitepulse`.
 
+### Telegram & email alerts 🚨
+When a site is down, HEAD disagrees with GET, or SSL expires within 14 days (tune with `--ssl-warn-days`), SitePulse can send an alert. Secrets are read only from environment variables, never from the config file, so the config is safe to commit and tokens/passwords are never printed.
+
+**Telegram:** create a bot with [@BotFather](https://t.me/BotFather), add it to your group/channel, get the chat id, then:
+```bash
+export SITEPULSE_TELEGRAM_BOT_TOKEN="your bot token"
+export SITEPULSE_TELEGRAM_CHAT_ID="your chat id"
+sitepulse alert-test --alert-telegram --lang en   # test it first
+sitepulse check-all --config sites.json --alert-telegram --lang en
+```
+
+**Email (SMTP):**
+```bash
+export SITEPULSE_SMTP_HOST="smtp.gmail.com"
+export SITEPULSE_SMTP_PORT="587"              # default 587, STARTTLS on
+export SITEPULSE_SMTP_USER="you@gmail.com"
+export SITEPULSE_SMTP_PASSWORD="your app password"
+export SITEPULSE_SMTP_TO="you@example.com"    # comma-separate several recipients
+sitepulse alert-test --alert-email --lang en
+sitepulse check-all --config sites.json --alert-telegram --alert-email --lang en
+```
+On Windows (PowerShell) use `$env:SITEPULSE_TELEGRAM_BOT_TOKEN="..."` instead of `export`. Nothing is sent while every site is healthy; if alert delivery fails the exit code is 2 so cron can notice. `--json` output includes `alerts` and `alert_delivery` blocks. Combined with cron this is automatic monitoring: e.g. run `check-all` with both alerts every 15 minutes.
+
 ### What it checks
 - Uptime & HTTP status (GET and HEAD, compared)
 - SSL certificate: expiry, days left, issuer, TLS version
@@ -164,6 +213,7 @@ If you run without installing, replace `sitepulse` with `PYTHONPATH=src python3 
 - Check history in SQLite
 - Multi-site checks from one config file (JSON/TOML/text) via `check-all`
 - All-sites summary report: healthy/problem counts, average & slowest response time, SSL-expiry warnings
+- Telegram & email (SMTP) alerts when a site is down or SSL is expiring + `alert-test` command
 - Persian (RTL) and English interface
 
 ### Test
@@ -178,6 +228,7 @@ src/sitepulse/
   db.py             # SQLite: sites and check history
   i18n.py           # Persian/English + RTL direction
   config.py         # load the site list from JSON/TOML/text
+  alerts.py         # Telegram & email (SMTP) alerts for down sites/SSL
   report.py         # text report + all-sites summary report
   checks/
     http_check.py   # status, HEAD/GET, security headers, robots/sitemap, speed
@@ -189,7 +240,8 @@ docs/index.html     # bilingual web version (GitHub Pages)
 - [x] HTTP/HEAD/SSL/headers/robots/sitemap checks + SQLite + FA/EN CLI
 - [x] Web version on GitHub Pages
 - [x] Multi-site config checks + all-sites summary report
-- [ ] Automatic periodic checks and alerts (Telegram/email)
+- [x] Telegram & email alerts (site down, broken HEAD, SSL expiring) + alert-test
+- [ ] Built-in periodic checks
 - [ ] RTL web dashboard with uptime/speed charts
 - [ ] SEO checks: title, meta, canonical, hreflang, schema
 - [ ] Automatic daily report for all sites

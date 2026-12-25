@@ -1,4 +1,4 @@
-"""Command line interface: check / check-all / history."""
+"""Command line interface: check / check-all / history / alert-test."""
 
 from __future__ import annotations
 
@@ -7,6 +7,15 @@ import json
 import sys
 from dataclasses import asdict
 
+from .alerts import (
+    AlertError,
+    collect_alerts,
+    dispatch_alerts,
+    email_config_from_env,
+    send_email,
+    send_telegram,
+    telegram_config_from_env,
+)
 from .checks.http_check import check_http
 from .checks.ssl_check import check_ssl
 from .config import SiteConfig, load_config, normalize_url
@@ -31,6 +40,7 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("url")
     check.add_argument("--json", action="store_true", help="JSON output")
     check.add_argument("--no-save", action="store_true", help="Do not save to database")
+    _add_alert_args(check)
 
     check_all = sub.add_parser(
         "check-all",
@@ -44,11 +54,74 @@ def build_parser() -> argparse.ArgumentParser:
     )
     check_all.add_argument("--json", action="store_true", help="JSON output")
     check_all.add_argument("--no-save", action="store_true", help="Do not save to database")
+    _add_alert_args(check_all)
+
+    alert_test = sub.add_parser(
+        "alert-test", parents=[common],
+        help="Send a test alert / ارسال هشدار تستی",
+    )
+    alert_test.add_argument("--alert-telegram", action="store_true",
+                            help="Send the test via Telegram")
+    alert_test.add_argument("--alert-email", action="store_true",
+                            help="Send the test via email (SMTP)")
 
     history = sub.add_parser("history", parents=[common], help="Show check history / تاریخچه چک‌ها")
     history.add_argument("url")
     history.add_argument("--limit", type=int, default=10)
     return parser
+
+
+def _add_alert_args(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--alert-telegram", action="store_true",
+        help="Telegram alert when a site is down or SSL is expiring "
+             "(SITEPULSE_TELEGRAM_BOT_TOKEN / SITEPULSE_TELEGRAM_CHAT_ID)",
+    )
+    parser.add_argument(
+        "--alert-email", action="store_true",
+        help="Email alert when a site is down or SSL is expiring "
+             "(SITEPULSE_SMTP_* environment variables)",
+    )
+    parser.add_argument(
+        "--ssl-warn-days", type=int, default=14,
+        help="Alert when SSL expires within this many days (default: 14)",
+    )
+
+
+def _validate_alert_config(args) -> str | None:
+    """Fail fast (before checking) when an alert channel is misconfigured."""
+    try:
+        if getattr(args, "alert_telegram", False):
+            telegram_config_from_env()
+        if getattr(args, "alert_email", False):
+            email_config_from_env()
+    except AlertError as exc:
+        return str(exc)
+    return None
+
+
+def _run_alerts(results, args) -> tuple[list, list[dict]]:
+    """Collect alerts for check results and deliver them if requested."""
+    alerts = collect_alerts(results, ssl_warn_days=args.ssl_warn_days)
+    delivery = dispatch_alerts(
+        alerts, lang=args.lang,
+        telegram=args.alert_telegram, email=args.alert_email,
+    )
+    return alerts, delivery
+
+
+def _print_alert_result(alerts, delivery, args) -> None:
+    if args.json or not (args.alert_telegram or args.alert_email):
+        return
+    if not alerts:
+        print(t(args.lang, "alert_none"))
+    for item in delivery:
+        if item["ok"]:
+            print(f"📨 {t(args.lang, 'alert_sent')}: {item['channel']}")
+        else:
+            print(f"❌ {t(args.lang, 'alert_failed')}: {item['channel']}"
+                  f" — {item['error']}", file=sys.stderr)
+
 
 
 def _check_one(site: SiteConfig):
@@ -61,22 +134,37 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
 
     if args.command == "check":
+        config_error = _validate_alert_config(args)
+        if config_error:
+            print(f"❌ {config_error}", file=sys.stderr)
+            return 2
         url = normalize_url(args.url)
         http, ssl_result = _check_one(SiteConfig(url=url))
+        alerts, delivery = _run_alerts([(url, http, ssl_result)], args)
         if args.json:
-            print(json.dumps({"http": asdict(http), "ssl": asdict(ssl_result)},
-                             ensure_ascii=False, indent=2))
+            print(json.dumps(
+                {"http": asdict(http), "ssl": asdict(ssl_result),
+                 "alerts": [asdict(a) for a in alerts],
+                 "alert_delivery": delivery},
+                ensure_ascii=False, indent=2))
         else:
             print(format_report(http, ssl_result, lang=args.lang))
+            _print_alert_result(alerts, delivery, args)
         if not args.no_save:
             db = Database(args.db)
             db.save_check(http, ssl_result)
             db.close()
             if not args.json:
                 print(t(args.lang, "saved"))
-        return 0 if http.ok else 1
+        if any(not item["ok"] for item in delivery):
+            return 2
+        return 0 if http.ok and not http.head_mismatch else 1
 
     if args.command == "check-all":
+        config_error = _validate_alert_config(args)
+        if config_error:
+            print(f"❌ {config_error}", file=sys.stderr)
+            return 2
         try:
             sites = load_config(args.config)
         except (OSError, ValueError) as exc:
@@ -94,10 +182,13 @@ def main(argv: list[str] | None = None) -> int:
             if db is not None:
                 db.close()
         stats = summarize(results)
+        alerts, delivery = _run_alerts(results, args)
         if args.json:
             print(json.dumps(
                 {
                     "summary": stats,
+                    "alerts": [asdict(a) for a in alerts],
+                    "alert_delivery": delivery,
                     "sites": [
                         {"label": label, "http": asdict(http), "ssl": asdict(ssl_result)}
                         for label, http, ssl_result in results
@@ -110,9 +201,41 @@ def main(argv: list[str] | None = None) -> int:
                 print(format_report(http, ssl_result, lang=args.lang))
                 print()
             print(format_summary(results, lang=args.lang))
+            _print_alert_result(alerts, delivery, args)
             if not args.no_save:
                 print(t(args.lang, "saved"))
+        if any(not item["ok"] for item in delivery):
+            return 2
         return 0 if stats["problems"] == 0 else 1
+
+    if args.command == "alert-test":
+        if not (args.alert_telegram or args.alert_email):
+            print("❌ choose --alert-telegram and/or --alert-email", file=sys.stderr)
+            return 2
+        config_error = _validate_alert_config(args)
+        if config_error:
+            print(f"❌ {config_error}", file=sys.stderr)
+            return 2
+        message = t(args.lang, "alert_test")
+        failed = False
+        if args.alert_telegram:
+            try:
+                send_telegram(message, telegram_config_from_env())
+                print(f"📨 {t(args.lang, 'alert_sent')}: telegram")
+            except AlertError as exc:
+                failed = True
+                print(f"❌ {t(args.lang, 'alert_failed')}: telegram — {exc}",
+                      file=sys.stderr)
+        if args.alert_email:
+            try:
+                send_email(f"SitePulse — {t(args.lang, 'alert_title')}",
+                           message, email_config_from_env())
+                print(f"📨 {t(args.lang, 'alert_sent')}: email")
+            except AlertError as exc:
+                failed = True
+                print(f"❌ {t(args.lang, 'alert_failed')}: email — {exc}",
+                      file=sys.stderr)
+        return 2 if failed else 0
 
     if args.command == "history":
         url = normalize_url(args.url)
