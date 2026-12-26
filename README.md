@@ -2,7 +2,7 @@
 
 # Sh.M SitePulse
 
-<img src="docs/assets/icon.png" alt="Sh.M SitePulse" width="160">
+<img src="https://shm-sitepulse-api.shayanmonavary1404.workers.dev/assets/icon.webp" alt="Sh.M SitePulse" width="160">
 
 **Website health and SEO monitoring — uptime, SSL, security headers, SEO score, alerts, and daily reports.**
 
