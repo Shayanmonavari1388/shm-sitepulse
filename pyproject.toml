@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
 authors = [{ name = "Shayan Monavari (Sh.M Labs)" }]
-dependencies = []
+dependencies = ["tzdata; platform_system == 'Windows'"]
 
 [project.scripts]
 sitepulse = "sitepulse.cli:main"
