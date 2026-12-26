@@ -2,6 +2,8 @@
 
 # Sh.M SitePulse
 
+<img src="docs/assets/icon.png" alt="Sh.M SitePulse" width="160">
+
 **Website health and SEO monitoring — uptime, SSL, security headers, SEO score, alerts, and daily reports.**
 
 ![Sh.M SitePulse preview](docs/preview.svg)
@@ -112,6 +114,27 @@ sitepulse alert-test --alert-email --lang fa
 sitepulse check-all --config sites.json --alert-telegram --alert-email --lang fa
 ```
 در ویندوز (PowerShell) به‌جای `export` از `$env:SITEPULSE_TELEGRAM_BOT_TOKEN="..."` استفاده کن. اگر همه سایت‌ها سالم باشند هیچ هشداری ارسال نمی‌شود؛ اگر ارسال هشدار ناموفق باشد کد خروج ۲ برمی‌گردد تا در cron متوجه شوی. خروجی `--json` هم بخش‌های `alerts` و `alert_delivery` دارد. ترکیب با cron یعنی مانیتورینگ خودکار: مثلاً هر ۱۵ دقیقه `check-all` با هر دو هشدار.
+
+
+### API روی کلودفلر (بدون ذخیره‌سازی)
+
+نسخه API روی Cloudflare Workers اجرا می‌شود: https://shm-sitepulse-api.shayanmonavary1404.workers.dev
+
+- کاملاً stateless و بدون ذخیره‌سازی: هیچ D1/KV/R2 و هیچ لاگی نیست؛ لینک سایت، توکن ربات تلگرام و chat id فقط در حافظه همان درخواست پردازش و بعد دور انداخته می‌شوند.
+- `GET /health` — وضعیت سرویس
+- `POST /v1/check` با `{"url":"https://example.com"}` — آپ‌تایم، وضعیت HTTP، سرعت پاسخ، هدرهای امنیتی، robots/sitemap و سئوی پایه؛ محافظت SSRF (فقط http/https عمومی، مسدودسازی IP خصوصی و metadata)
+- `POST /v1/alert/telegram` با `{"bot_token":"...","chat_id":"...","message":"..."}` — توکن فقط در همان درخواست استفاده می‌شود و هرگز ذخیره یا لاگ نمی‌شود
+- `POST /v1/check-and-alert` — چک سایت و ارسال هشدار تلگرام هنگام قطعی
+- محدودیت نرخ و CORS برای سایت SitePulse فعال است.
+
+نصب روی اکانت کلودفلر خودت:
+
+```bash
+cd cloudflare-api
+npm install -g wrangler
+wrangler login
+wrangler deploy
+```
 
 ### چه چیزهایی را چک می‌کند؟
 - آپ‌تایم و وضعیت HTTP (GET و HEAD، مقایسه هر دو)
@@ -338,6 +361,27 @@ docs/index.html     # bilingual web version (GitHub Pages)
 
 ### Security and privacy
 Telegram tokens and SMTP passwords are read only from environment variables and never appear in config files or output. Check history stays local in SQLite. Only monitor sites you own or are authorized to check. Vulnerability reports: [`SECURITY.md`](SECURITY.md).
+
+
+### Cloudflare API (stateless, no storage)
+
+The API runs on Cloudflare Workers: https://shm-sitepulse-api.shayanmonavary1404.workers.dev
+
+- Completely stateless with zero storage: no D1/KV/R2 and no logs; the site URL, Telegram bot token and chat id are processed in memory for that single request only, then discarded.
+- `GET /health` — service status
+- `POST /v1/check` with `{"url":"https://example.com"}` — uptime, HTTP status, response time, security headers, robots/sitemap and basic SEO; SSRF protection (public http/https only, private/metadata IPs blocked)
+- `POST /v1/alert/telegram` with `{"bot_token":"...","chat_id":"...","message":"..."}` — the token is used for that request only, never stored or logged
+- `POST /v1/check-and-alert` — check a site and send a Telegram alert when it is down
+- Rate limiting and CORS for the SitePulse website are built in.
+
+Deploy it on your own Cloudflare account:
+
+```bash
+cd cloudflare-api
+npm install -g wrangler
+wrangler login
+wrangler deploy
+```
 
 ### Limitations
 The web version cannot read exact status codes or SSL expiry dates because of CORS. The SEO score is a technical page check, not a ranking guarantee. Checks run from your own network, so a local outage can look like a site outage.

@@ -1,0 +1,9 @@
+name = "shm-sitepulse-api"
+main = "src/index.js"
+compatibility_date = "2026-12-26"
+workers_dev = true
+
+# Stateless by design: no D1, KV, R2 or other storage bindings.
+# Observability/logs stay off so request data is never recorded.
+[observability]
+enabled = false
