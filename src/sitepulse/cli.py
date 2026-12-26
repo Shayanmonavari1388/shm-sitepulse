@@ -1,4 +1,5 @@
-"""Command line interface: check / check-all / seo / dashboard / history / alert-test."""
+"""Command line interface: check / check-all / watch / seo / dashboard /
+daily-report / history / alert-test."""
 
 from __future__ import annotations
 
@@ -19,11 +20,20 @@ from .alerts import (
 from .checks.http_check import check_http
 from .checks.seo_check import check_seo
 from .checks.ssl_check import check_ssl
+from .daily import (
+    DEFAULT_TZ,
+    build_daily_report,
+    day_bounds,
+    format_daily_markdown,
+    format_daily_report,
+    parse_day,
+)
 from .dashboard import write_dashboard
 from .config import SiteConfig, load_config, normalize_url
 from .db import Database
 from .i18n import t
 from .report import format_report, format_seo_report, format_summary, summarize
+from .scheduler import run_watch
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -83,6 +93,32 @@ def build_parser() -> argparse.ArgumentParser:
     dashboard.add_argument("--points", type=int, default=50,
                            help="Response-time points per chart (default: 50)")
 
+    watch = sub.add_parser(
+        "watch", parents=[common],
+        help="Check every site repeatedly on an interval / چک دوره‌ای خودکار",
+    )
+    watch.add_argument("--config", default="sites.json",
+                       help="Config file (.json/.toml/.txt), default: sites.json")
+    watch.add_argument("--interval", type=float, default=300.0,
+                       help="Seconds between rounds, start to start (default: 300)")
+    watch.add_argument("--iterations", type=int, default=None,
+                       help="Stop after this many rounds (default: run until Ctrl+C)")
+    watch.add_argument("--no-save", action="store_true",
+                       help="Do not save checks to database")
+    _add_alert_args(watch)
+
+    daily = sub.add_parser(
+        "daily-report", parents=[common],
+        help="Daily report from stored checks / گزارش روزانه از تاریخچه چک‌ها",
+    )
+    daily.add_argument("--date", default=None,
+                       help="Day to report, YYYY-MM-DD (default: today)")
+    daily.add_argument("--tz", default=DEFAULT_TZ,
+                       help=f"Timezone the day is counted in (default: {DEFAULT_TZ})")
+    daily.add_argument("--output", default=None,
+                       help="Write a Markdown report to this file instead of stdout")
+    daily.add_argument("--json", action="store_true", help="JSON output")
+
     history = sub.add_parser("history", parents=[common], help="Show check history / تاریخچه چک‌ها")
     history.add_argument("url")
     history.add_argument("--limit", type=int, default=10)
@@ -129,7 +165,7 @@ def _run_alerts(results, args) -> tuple[list, list[dict]]:
 
 
 def _print_alert_result(alerts, delivery, args) -> None:
-    if args.json or not (args.alert_telegram or args.alert_email):
+    if getattr(args, "json", False) or not (args.alert_telegram or args.alert_email):
         return
     if not alerts:
         print(t(args.lang, "alert_none"))
@@ -146,6 +182,17 @@ def _check_one(site: SiteConfig):
     http = check_http(site.url)
     ssl_result = check_ssl(http.final_url or site.url)
     return http, ssl_result
+
+
+def _check_all_round(sites, db):
+    """Check every site once, saving to ``db`` when given."""
+    results = []
+    for site in sites:
+        http, ssl_result = _check_one(site)
+        results.append((site.label, http, ssl_result))
+        if db is not None:
+            db.save_check(http, ssl_result)
+    return results
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -193,14 +240,9 @@ def main(argv: list[str] | None = None) -> int:
         except (OSError, ValueError) as exc:
             print(f"❌ {exc}", file=sys.stderr)
             return 2
-        results = []
         db = None if args.no_save else Database(args.db)
         try:
-            for site in sites:
-                http, ssl_result = _check_one(site)
-                results.append((site.label, http, ssl_result))
-                if db is not None:
-                    db.save_check(http, ssl_result)
+            results = _check_all_round(sites, db)
         finally:
             if db is not None:
                 db.close()
@@ -279,6 +321,97 @@ def main(argv: list[str] | None = None) -> int:
             print(f"❌ {exc}", file=sys.stderr)
             return 2
         print(f"📊 {t(args.lang, 'dashboard_saved')}: {out}")
+        return 0
+
+    if args.command == "watch":
+        if args.interval <= 0:
+            print("❌ --interval must be positive", file=sys.stderr)
+            return 2
+        if args.iterations is not None and args.iterations < 1:
+            print("❌ --iterations must be at least 1", file=sys.stderr)
+            return 2
+        config_error = _validate_alert_config(args)
+        if config_error:
+            print(f"❌ {config_error}", file=sys.stderr)
+            return 2
+        try:
+            sites = load_config(args.config)
+        except (OSError, ValueError) as exc:
+            print(f"❌ {exc}", file=sys.stderr)
+            return 2
+        interval_label = (
+            str(int(args.interval)) if float(args.interval).is_integer()
+            else str(args.interval)
+        )
+        print("⏱ " + t(args.lang, "watch_start").format(interval=interval_label),
+              flush=True)
+        db = None if args.no_save else Database(args.db)
+        delivery_failed = False
+
+        def one_round(_round_number):
+            nonlocal delivery_failed
+            results = _check_all_round(sites, db)
+            alerts, delivery = _run_alerts(results, args)
+            if any(not item["ok"] for item in delivery):
+                delivery_failed = True
+            summary = summarize(results)
+            summary["_results"] = results
+            summary["_alerts"] = alerts
+            summary["_delivery"] = delivery
+            return summary
+
+        def show_round(round_number, summary, started_at):
+            print()
+            print(f"🔁 {t(args.lang, 'watch_round')} {round_number}"
+                  f" — {started_at.strftime('%Y-%m-%d %H:%M:%S')} UTC", flush=True)
+            print(format_summary(summary["_results"], lang=args.lang), flush=True)
+            _print_alert_result(summary["_alerts"], summary["_delivery"], args)
+
+        try:
+            outcome = run_watch(
+                one_round,
+                interval_seconds=args.interval,
+                iterations=args.iterations,
+                on_round=show_round,
+            )
+        finally:
+            if db is not None:
+                db.close()
+        if outcome.stopped_early:
+            print(f"⏹ {t(args.lang, 'watch_stopped')}"
+                  f" ({outcome.rounds} {t(args.lang, 'watch_rounds_done')})")
+            return 0
+        if delivery_failed:
+            return 2
+        last = outcome.round_summaries[-1] if outcome.round_summaries else None
+        return 0 if last is None or last["problems"] == 0 else 1
+
+    if args.command == "daily-report":
+        try:
+            day = parse_day(args.date, args.tz)
+            start, end = day_bounds(day, args.tz)
+        except ValueError as exc:
+            print(f"❌ {exc}", file=sys.stderr)
+            return 2
+        db = Database(args.db)
+        try:
+            rows = db.checks_between(start, end)
+        finally:
+            db.close()
+        report = build_daily_report(rows, day, args.tz)
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+            return 0
+        if args.output:
+            try:
+                with open(args.output, "w", encoding="utf-8") as handle:
+                    handle.write(format_daily_markdown(report, lang=args.lang))
+            except OSError as exc:
+                print(f"❌ {exc}", file=sys.stderr)
+                return 2
+            print(f"🗓 {t(args.lang, 'daily_saved')}: {args.output}")
+            return 0
+        print(format_daily_report(report, lang=args.lang))
         return 0
 
     if args.command == "history":

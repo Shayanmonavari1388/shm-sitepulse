@@ -64,6 +64,18 @@ sitepulse check https://exploreworld.ir --seo --lang fa
 
 # داشبورد وب RTL از تاریخچه چک‌ها (یک فایل HTML مستقل با نمودار آپ‌تایم و سرعت)
 sitepulse dashboard --output dashboard.html --lang fa
+
+# چک دوره‌ای خودکار: هر ۵ دقیقه همه سایت‌های کانفیگ چک و ذخیره می‌شوند (توقف با Ctrl+C)
+sitepulse watch --config sites.json --interval 300 --lang fa
+
+# همان، ولی فقط ۱۲ دور و همراه هشدار تلگرام در هر دور
+sitepulse watch --config sites.json --interval 300 --iterations 12 --alert-telegram --lang fa
+
+# گزارش روزانه امروز (به وقت تهران): آپ‌تایم، قطعی‌ها، میانگین و کندترین پاسخ، SSL هر سایت
+sitepulse daily-report --lang fa
+
+# گزارش یک روز مشخص به‌صورت فایل Markdown (برای ارسال یا نگه‌داری در گیت)
+sitepulse daily-report --date 2026-12-26 --output daily-2026-12-26.md --lang fa
 ```
 فایل کانفیگ می‌تواند JSON، TOML یا متن ساده باشد (نمونه آماده: `sites.example.json`؛ در JSON هر سایت یا یک آدرس است یا `{"name": "نام", "url": "آدرس"}`، در فایل متنی هر خط یک آدرس و خط‌های `#` توضیح‌اند). خروجی JSON با `--json` هم شامل بخش `summary` است و اگر سایتی مشکل داشته باشد کد خروج ۱ برمی‌گردد تا در اسکریپت‌ها و cron قابل استفاده باشد.
 اگر بدون نصب اجرا می‌کنی، به‌جای `sitepulse` از `PYTHONPATH=src python3 -m sitepulse` استفاده کن.
@@ -103,6 +115,8 @@ sitepulse check-all --config sites.json --alert-telegram --alert-email --lang fa
 - هشدار تلگرام و ایمیل (SMTP) وقتی سایتی پایین است یا SSL نزدیک انقضاست + دستور `alert-test`
 - چک سئو با دستور `seo`: عنوان و طول آن، متا دیسکریپشن، canonical، hreflang، اسکیمای JSON-LD (با `@type`ها)، متای robots/noindex + امتیاز سئو از ۱۰۰ و یافته‌های فارسی/انگلیسی؛ با `--seo` به گزارش `check` هم اضافه می‌شود
 - داشبورد وب RTL با دستور `dashboard`: از تاریخچه SQLite یک فایل HTML مستقل و تیره می‌سازد؛ برای هر سایت آپ‌تایم ٪، میانگین و آخرین زمان پاسخ، آخرین وضعیت و نمودار زمان پاسخ (SVG داخلی، بدون کتابخانه و بدون اینترنت)
+- چک دوره‌ای خودکار با دستور `watch`: همه سایت‌های کانفیگ سرِ فاصله دلخواه (پیش‌فرض ۳۰۰ ثانیه، شروع‌به‌شروع بدون جابه‌جایی برنامه) چک و در SQLite ذخیره می‌شوند، هشدار تلگرام/ایمیل در هر دور کار می‌کند، با `--iterations` بعد از چند دور خودش متوقف می‌شود و Ctrl+C تمیز متوقفش می‌کند
+- گزارش روزانه با دستور `daily-report`: از تاریخچه ذخیره‌شده برای یک روز مشخص (پیش‌فرض امروز به وقت تهران، با `--tz` قابل تغییر) آپ‌تایم ٪، تعداد قطعی (هر رشته چک ناموفق = یک قطعی)، میانگین و کندترین زمان پاسخ، میانگین امنیت و کمترین روزهای SSL هر سایت؛ خروجی متنی، فایل Markdown با `--output` یا JSON با `--json`
 - رابط فارسی (RTL) و انگلیسی
 
 ### تست
@@ -119,6 +133,8 @@ src/sitepulse/
   config.py         # بارگذاری لیست سایت‌ها از JSON/TOML/متن
   alerts.py         # هشدار تلگرام و ایمیل (SMTP) برای سایت پایین/SSL
   dashboard.py      # داشبورد وب RTL (HTML مستقل + نمودار SVG) از تاریخچه
+  scheduler.py      # چک دوره‌ای خودکار (watch): فاصله شروع‌به‌شروع، توقف تمیز
+  daily.py          # گزارش روزانه از تاریخچه (روز به وقت تهران، Markdown/JSON)
   report.py         # گزارش متنی + گزارش خلاصه همه سایت‌ها + گزارش سئو
   checks/
     http_check.py   # وضعیت، HEAD/GET، هدرهای امنیتی، robots/sitemap، سرعت
@@ -134,8 +150,8 @@ docs/index.html     # نسخه وب فارسی RTL / انگلیسی (GitHub Page
 - [x] هشدار تلگرام و ایمیل (سایت پایین، HEAD خراب، SSL نزدیک انقضا) + alert-test
 - [x] داشبورد وب RTL با نمودار آپ‌تایم و سرعت (دستور `dashboard`)
 - [x] چک سئو: عنوان، متا، canonical، hreflang، schema (دستور `seo`)
-- [ ] چک دوره‌ای خودکار داخلی
-- [ ] گزارش روزانه خودکار برای همه سایت‌ها
+- [x] چک دوره‌ای خودکار داخلی (دستور `watch`)
+- [x] گزارش روزانه برای همه سایت‌ها (دستور `daily-report`)
 
 بخشی از اکوسیستم **Sh.M** — ساخته‌شده توسط Shayan Monavari.
 
@@ -199,6 +215,18 @@ sitepulse check https://example.com --seo --lang en
 
 # RTL web dashboard from check history (one self-contained HTML file with uptime/speed charts)
 sitepulse dashboard --output dashboard.html --lang en
+
+# Periodic checks: every site in the config, every 5 minutes, saved to SQLite (Ctrl+C to stop)
+sitepulse watch --config sites.json --interval 300 --lang en
+
+# Same, but only 12 rounds, with a Telegram alert on any bad round
+sitepulse watch --config sites.json --interval 300 --iterations 12 --alert-telegram --lang en
+
+# Today's daily report (Asia/Tehran by default): uptime, incidents, avg/slowest response, SSL per site
+sitepulse daily-report --lang en
+
+# A specific day as a Markdown file (to send or keep in git)
+sitepulse daily-report --date 2026-12-26 --output daily-2026-12-26.md --lang en
 ```
 The config file can be JSON, TOML or plain text (ready example: `sites.example.json`; in JSON each site is either a URL string or `{"name": "...", "url": "..."}`, in text files one URL per line and `#` lines are comments). `--json` output includes a `summary` block, and the exit code is 1 when any site has a problem, so it works in scripts and cron.
 If you run without installing, replace `sitepulse` with `PYTHONPATH=src python3 -m sitepulse`.
@@ -236,6 +264,10 @@ On Windows (PowerShell) use `$env:SITEPULSE_TELEGRAM_BOT_TOKEN="..."` instead of
 - Multi-site checks from one config file (JSON/TOML/text) via `check-all`
 - All-sites summary report: healthy/problem counts, average & slowest response time, SSL-expiry warnings
 - Telegram & email (SMTP) alerts when a site is down or SSL is expiring + `alert-test` command
+- SEO check via `seo`: title and its length, meta description, canonical, hreflang, JSON-LD schema (with `@type`s), robots meta/noindex + SEO score /100 with FA/EN findings; `--seo` adds it to the `check` report
+- RTL web dashboard via `dashboard`: one self-contained dark HTML file from the SQLite history, with per-site uptime %, average/last response time, latest status and an inline SVG response-time chart (no libraries, works offline)
+- Periodic checks via `watch`: every configured site on your interval (default 300s, start-to-start with no schedule drift), saved to SQLite, Telegram/email alerts on every round, `--iterations` to stop after N rounds, clean Ctrl+C stop
+- Daily report via `daily-report`: from stored history for one day (today in Asia/Tehran by default, `--tz` to change) — uptime %, incident count (a run of failed checks counts once), average and slowest response, average security score and lowest SSL days per site; text, Markdown file with `--output`, or JSON with `--json`
 - Persian (RTL) and English interface
 
 ### Test
@@ -252,6 +284,8 @@ src/sitepulse/
   config.py         # load the site list from JSON/TOML/text
   alerts.py         # Telegram & email (SMTP) alerts for down sites/SSL
   dashboard.py      # RTL web dashboard (self-contained HTML + SVG charts)
+  scheduler.py      # periodic checks (watch): start-to-start interval, clean stop
+  daily.py          # daily report from history (Tehran day, Markdown/JSON)
   report.py         # text report + all-sites summary + SEO report
   checks/
     http_check.py   # status, HEAD/GET, security headers, robots/sitemap, speed
@@ -267,7 +301,7 @@ docs/index.html     # bilingual web version (GitHub Pages)
 - [x] Telegram & email alerts (site down, broken HEAD, SSL expiring) + alert-test
 - [x] RTL web dashboard with uptime/speed charts (`dashboard` command)
 - [x] SEO checks: title, meta, canonical, hreflang, schema (`seo` command)
-- [ ] Built-in periodic checks
-- [ ] Automatic daily report for all sites
+- [x] Built-in periodic checks (`watch` command)
+- [x] Daily report for all sites (`daily-report` command)
 
 Part of the **Sh.M** ecosystem by Shayan Monavari.

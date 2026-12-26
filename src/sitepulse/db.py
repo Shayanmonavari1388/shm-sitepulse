@@ -124,6 +124,23 @@ class Database:
             )
         return result
 
+    def checks_between(self, start: datetime, end: datetime) -> list[dict]:
+        """All checks with ``start <= checked_at < end``, oldest first.
+
+        Timestamps are stored as UTC ISO strings, so the bounds are
+        compared as ISO strings too (both sides UTC, same format).
+        """
+        rows = self.conn.execute(
+            """SELECT s.url, c.checked_at, c.ok, c.status_code, c.head_status,
+                      c.response_ms, c.security_score, c.ssl_days_left
+               FROM checks c JOIN sites s ON s.id = c.site_id
+               WHERE c.checked_at >= ? AND c.checked_at < ?
+               ORDER BY c.id""",
+            (start.astimezone(timezone.utc).isoformat(),
+             end.astimezone(timezone.utc).isoformat()),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
     def history(self, url: str, limit: int = 10) -> list[sqlite3.Row]:
         return self.conn.execute(
             """SELECT c.checked_at, c.ok, c.status_code, c.head_status,
