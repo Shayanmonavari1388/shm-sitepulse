@@ -45,10 +45,23 @@ class HttpResult:
         )
 
 
+def _open(req: urllib.request.Request, timeout: float):
+    """Open a request, bypassing any proxy for loopback hosts.
+
+    Windows system proxy settings (and some CI environments) otherwise
+    route http://127.0.0.1 checks through a proxy that cannot reach them.
+    """
+    host = (urlparse(req.full_url).hostname or "").lower()
+    if host in {"localhost", "127.0.0.1", "::1"} or host.endswith(".localhost"):
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        return opener.open(req, timeout=timeout)
+    return urllib.request.urlopen(req, timeout=timeout)
+
+
 def _request(url: str, method: str, timeout: float) -> tuple[int, str, dict[str, str], bytes]:
     req = urllib.request.Request(url, method=method, headers={"User-Agent": USER_AGENT})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with _open(req, timeout) as resp:
             body = resp.read(65536) if method == "GET" else b""
             return resp.status, resp.geturl(), dict(resp.headers.items()), body
     except urllib.error.HTTPError as exc:

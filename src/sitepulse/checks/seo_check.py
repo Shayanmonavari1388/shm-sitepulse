@@ -9,7 +9,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from html.parser import HTMLParser
 
-from .http_check import USER_AGENT
+from .http_check import USER_AGENT, _open
 
 # Healthy length ranges (characters) used for scoring.
 TITLE_MIN, TITLE_MAX = 30, 60
@@ -228,7 +228,7 @@ def check_seo(url: str, timeout: float = 15.0) -> SeoResult:
         url = "https://" + url
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with _open(req, timeout) as resp:
             raw = resp.read(1024 * 1024)
             charset = resp.headers.get_content_charset() or "utf-8"
             html = raw.decode(charset, errors="replace")

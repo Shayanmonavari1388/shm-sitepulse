@@ -196,6 +196,15 @@ def _check_all_round(sites, db):
 
 
 def main(argv: list[str] | None = None) -> int:
+    # Windows consoles often default to a legacy code page that cannot
+    # encode Persian text or emoji; force UTF-8 when the stream allows it.
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except (ValueError, OSError):
+                pass
     args = build_parser().parse_args(argv)
 
     if args.command == "check":
