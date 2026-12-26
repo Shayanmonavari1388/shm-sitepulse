@@ -18,12 +18,20 @@ from .i18n import t
 DEFAULT_TZ = "Asia/Tehran"
 
 
+def _timezone(tz_name: str):
+    try:
+        return ZoneInfo(tz_name)
+    except (ZoneInfoNotFoundError, ValueError) as exc:
+        # Windows Python installs may not include the IANA database.
+        # Iran has used a fixed UTC+03:30 offset since DST was abolished.
+        if tz_name == DEFAULT_TZ:
+            return timezone(timedelta(hours=3, minutes=30), tz_name)
+        raise ValueError(f"unknown timezone: {tz_name!r}") from exc
+
+
 def day_bounds(day: date, tz_name: str = DEFAULT_TZ) -> tuple[datetime, datetime]:
     """UTC ``[start, end)`` bounds of calendar ``day`` in ``tz_name``."""
-    try:
-        tz = ZoneInfo(tz_name)
-    except (ZoneInfoNotFoundError, ValueError) as exc:
-        raise ValueError(f"unknown timezone: {tz_name!r}") from exc
+    tz = _timezone(tz_name)
     start = datetime.combine(day, time.min, tzinfo=tz)
     end = start + timedelta(days=1)
     return start.astimezone(timezone.utc), end.astimezone(timezone.utc)
@@ -32,11 +40,7 @@ def day_bounds(day: date, tz_name: str = DEFAULT_TZ) -> tuple[datetime, datetime
 def parse_day(value: str | None, tz_name: str = DEFAULT_TZ) -> date:
     """Parse ``YYYY-MM-DD``; ``None`` means today in ``tz_name``."""
     if value is None:
-        try:
-            tz = ZoneInfo(tz_name)
-        except (ZoneInfoNotFoundError, ValueError) as exc:
-            raise ValueError(f"unknown timezone: {tz_name!r}") from exc
-        return datetime.now(tz).date()
+        return datetime.now(_timezone(tz_name)).date()
     try:
         return date.fromisoformat(value)
     except ValueError as exc:
