@@ -2,6 +2,8 @@
 // Privacy by design: no D1/KV/R2 bindings, no storage, no logging of request
 // bodies. Site URLs and Telegram credentials exist only in memory for the
 // duration of one request and are then discarded.
+import { ICON_WEBP_BASE64 } from "./icon.js";
+
 const VERSION = "1.0.0";
 const ALLOWED_ORIGINS = new Set([
   "https://shayanmonavari1388.github.io",
@@ -29,6 +31,24 @@ function cors(request) {
   const origin = request.headers.get("origin") || "";
   const allowed = ALLOWED_ORIGINS.has(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
   return allowed ? { "access-control-allow-origin": origin, "vary": "Origin" } : {};
+}
+let iconBytes = null;
+function iconResponse(request) {
+  if (!iconBytes) {
+    const bin = atob(ICON_WEBP_BASE64);
+    iconBytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) iconBytes[i] = bin.charCodeAt(i);
+  }
+  return new Response(request.method === "HEAD" ? null : iconBytes, {
+    status: 200,
+    headers: {
+      "content-type": "image/webp",
+      "content-length": String(iconBytes.length),
+      "cache-control": "public, max-age=31536000, immutable",
+      "x-content-type-options": "nosniff",
+      "access-control-allow-origin": "*",
+    },
+  });
 }
 function json(request, data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -200,10 +220,14 @@ export default {
         "access-control-max-age": "86400",
       }});
     }
+    if (url.pathname === "/assets/icon.webp" || url.pathname === "/favicon.ico") {
+      if (request.method !== "GET" && request.method !== "HEAD") return json(request, { error: "method_not_allowed" }, 405);
+      return iconResponse(request);
+    }
     if (url.pathname === "/" || url.pathname === "/health") {
       return json(request, { service: "Sh.M SitePulse API", version: VERSION, status: "ok",
         storage: "none", privacy: "stateless; URLs and credentials are never stored or logged",
-        endpoints: ["GET /health", "POST /v1/check", "POST /v1/alert/telegram", "POST /v1/check-and-alert"] });
+        endpoints: ["GET /health", "GET /assets/icon.webp", "POST /v1/check", "POST /v1/alert/telegram", "POST /v1/check-and-alert"] });
     }
     if (request.method !== "POST") return json(request, { error: "method_not_allowed" }, 405);
     if ((request.headers.get("content-length") || 0) > 16384) return json(request, { error: "body_too_large" }, 413);
