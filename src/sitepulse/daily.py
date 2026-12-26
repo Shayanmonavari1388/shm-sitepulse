@@ -19,6 +19,8 @@ DEFAULT_TZ = "Asia/Tehran"
 
 
 def _timezone(tz_name: str):
+    if tz_name in {"UTC", "Etc/UTC", "GMT", "Etc/GMT"}:
+        return timezone.utc
     try:
         return ZoneInfo(tz_name)
     except (ZoneInfoNotFoundError, ValueError) as exc:
