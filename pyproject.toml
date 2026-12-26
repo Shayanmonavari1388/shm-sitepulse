@@ -9,7 +9,7 @@ description = "Sh.M SitePulse — website health & SEO monitoring (FA/EN, RTL)"
 readme = "README.md"
 requires-python = ">=3.12"
 license = { text = "MIT" }
-authors = [{ name = "Shayan Monavari (Sh.M Labs)" }]
+authors = [{ name = "Shayan Monavari (Sh.M)" }]
 dependencies = ["tzdata; platform_system == 'Windows'"]
 
 [project.scripts]
