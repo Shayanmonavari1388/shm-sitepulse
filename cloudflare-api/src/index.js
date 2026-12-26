@@ -3,6 +3,7 @@
 // bodies. Site URLs and Telegram credentials exist only in memory for the
 // duration of one request and are then discarded.
 import { ICON_WEBP_BASE64 } from "./icon.js";
+import { ACCOUNTING_ICON_WEBP_BASE64 } from "./accounting-icon.js";
 
 const VERSION = "1.0.0";
 const ALLOWED_ORIGINS = new Set([
@@ -32,18 +33,20 @@ function cors(request) {
   const allowed = ALLOWED_ORIGINS.has(origin) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
   return allowed ? { "access-control-allow-origin": origin, "vary": "Origin" } : {};
 }
-let iconBytes = null;
-function iconResponse(request) {
-  if (!iconBytes) {
-    const bin = atob(ICON_WEBP_BASE64);
-    iconBytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) iconBytes[i] = bin.charCodeAt(i);
+const iconCache = new Map();
+function iconResponse(request, base64 = ICON_WEBP_BASE64) {
+  let bytes = iconCache.get(base64);
+  if (!bytes) {
+    const bin = atob(base64);
+    bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    iconCache.set(base64, bytes);
   }
-  return new Response(request.method === "HEAD" ? null : iconBytes, {
+  return new Response(request.method === "HEAD" ? null : bytes, {
     status: 200,
     headers: {
       "content-type": "image/webp",
-      "content-length": String(iconBytes.length),
+      "content-length": String(bytes.length),
       "cache-control": "public, max-age=31536000, immutable",
       "x-content-type-options": "nosniff",
       "access-control-allow-origin": "*",
@@ -220,9 +223,9 @@ export default {
         "access-control-max-age": "86400",
       }});
     }
-    if (url.pathname === "/assets/icon.webp" || url.pathname === "/favicon.ico") {
+    if (url.pathname === "/assets/icon.webp" || url.pathname === "/favicon.ico" || url.pathname === "/assets/accounting-icon.webp") {
       if (request.method !== "GET" && request.method !== "HEAD") return json(request, { error: "method_not_allowed" }, 405);
-      return iconResponse(request);
+      return iconResponse(request, url.pathname === "/assets/accounting-icon.webp" ? ACCOUNTING_ICON_WEBP_BASE64 : ICON_WEBP_BASE64);
     }
     if (url.pathname === "/" || url.pathname === "/health") {
       return json(request, { service: "Sh.M SitePulse API", version: VERSION, status: "ok",
