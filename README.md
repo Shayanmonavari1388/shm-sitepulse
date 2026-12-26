@@ -1,9 +1,18 @@
+<div align="center">
+
 # Sh.M SitePulse
+
+**Website health and SEO monitoring — uptime, SSL, security headers, SEO score, alerts, and daily reports.**
+
 ![Sh.M SitePulse preview](docs/preview.svg)
 
+[Live website](https://shayanmonavari1388.github.io/shm-sitepulse/) · [Download v0.5.0](https://github.com/Shayanmonavari1388/shm-sitepulse/releases/latest) · [All releases](https://github.com/Shayanmonavari1388/shm-sitepulse/releases) · [Download ZIP](https://github.com/Shayanmonavari1388/shm-sitepulse/archive/refs/heads/main.zip)
 
-**وب‌سایت زنده / Live website:** https://shayanmonavari1388.github.io/shm-sitepulse/
-⬇**دانلود مستقیم ZIP / Download ZIP:** https://github.com/Shayanmonavari1388/shm-sitepulse/archive/refs/heads/main.zip
+| Latest release | Platform | Stack | Dependencies | License |
+| --- | --- | --- | --- | --- |
+| v0.5.0 | Windows · Linux · Web | Python 3.12+ · SQLite | None (standard library only) | MIT |
+
+</div>
 
 ---
 
@@ -81,7 +90,7 @@ sitepulse daily-report --date 2026-12-26 --output daily-2026-12-26.md --lang fa
 فایل کانفیگ می‌تواند JSON، TOML یا متن ساده باشد (نمونه آماده: `sites.example.json`؛ در JSON هر سایت یا یک آدرس است یا `{"name": "نام", "url": "آدرس"}`، در فایل متنی هر خط یک آدرس و خط‌های `#` توضیح‌اند). خروجی JSON با `--json` هم شامل بخش `summary` است و اگر سایتی مشکل داشته باشد کد خروج ۱ برمی‌گردد تا در اسکریپت‌ها و cron قابل استفاده باشد.
 اگر بدون نصب اجرا می‌کنی، به‌جای `sitepulse` از `PYTHONPATH=src python3 -m sitepulse` استفاده کن.
 
-### هشدار تلگرام و ایمیل 🚨
+### هشدار تلگرام و ایمیل
 اگر سایتی پایین باشد، HEAD با GET فرق داشته باشد یا SSL تا ۱۴ روز دیگر منقضی شود (قابل تنظیم با `--ssl-warn-days`)، SitePulse می‌تواند هشدار بفرستد. اطلاعات حساس فقط از متغیر محیطی خوانده می‌شود، نه از فایل کانفیگ؛ پس کانفیگ را می‌توانی با خیال راحت در گیت نگه داری و توکن/رمز هیچ‌جا چاپ نمی‌شود.
 
 **تلگرام:** از [@BotFather](https://t.me/BotFather) یک ربات بساز، آن را به گروه/کانالت اضافه کن و آی‌دی چت را بگیر، بعد:
@@ -109,7 +118,7 @@ sitepulse check-all --config sites.json --alert-telegram --alert-email --lang fa
 - گواهی SSL: تاریخ انقضا، روزهای باقی‌مانده، صادرکننده، نسخه TLS
 - هدرهای امنیتی: HSTS، CSP، X-Frame-Options، nosniff، Referrer-Policy، Permissions-Policy + امتیاز امنیتی
 - `robots.txt` و `sitemap.xml` (وجود و سلامت ساختار)
-- ⏱سرعت پاسخ (میلی‌ثانیه)
+- سرعت پاسخ (میلی‌ثانیه)
 - ذخیره تاریخچه چک‌ها در SQLite
 - چک چند سایت از یک فایل کانفیگ (JSON/TOML/متن) با دستور `check-all`
 - گزارش خلاصه همه سایت‌ها: تعداد سالم/مشکل‌دار، میانگین و کندترین سرعت پاسخ، هشدار نزدیک‌شدن انقضای SSL
@@ -153,6 +162,20 @@ docs/index.html     # نسخه وب فارسی RTL / انگلیسی (GitHub Page
 - [x] چک سئو: عنوان، متا، canonical، hreflang، schema (دستور `seo`)
 - [x] چک دوره‌ای خودکار داخلی (دستور `watch`)
 - [x] گزارش روزانه برای همه سایت‌ها (دستور `daily-report`)
+
+### عیب‌یابی
+| مشکل | راه‌حل |
+| --- | --- |
+| دستور `sitepulse` پیدا نمی‌شود | یا `pip install .` را اجرا کن یا از اجرای مستقیم با `PYTHONPATH=src` استفاده کن |
+| در وب، کد وضعیت یا انقضای SSL دیده نمی‌شود | محدودیت CORS مرورگر است؛ برای این دو نسخه CLI را اجرا کن |
+| هشدار تلگرام/ایمیل نمی‌رسد | اول `sitepulse alert-test` را بزن و متغیرهای محیطی را بررسی کن؛ توکن و رمز در خروجی چاپ نمی‌شوند |
+| خروجی فارسی در کنسول ویندوز به‌هم‌ریخته است | ترمینال را روی UTF-8 بگذار یا خروجی را با `--json` بگیر |
+
+### امنیت و حریم خصوصی
+توکن تلگرام و رمز SMTP فقط از متغیر محیطی خوانده می‌شوند و در فایل کانفیگ یا خروجی نیستند. تاریخچه چک‌ها محلی در SQLite می‌ماند. فقط سایت‌هایی را پایش کن که مالکشان هستی یا اجازه بررسی‌شان را داری. گزارش آسیب‌پذیری: [`SECURITY.md`](SECURITY.md).
+
+### محدودیت‌ها
+نسخه وب به‌خاطر CORS کد دقیق وضعیت و تاریخ انقضای SSL را نمی‌خواند. امتیاز سئو بررسی فنی صفحه است، نه تضمین رتبه. چک‌ها از شبکه دستگاه خودت انجام می‌شوند، پس قطعی اینترنت محلی شبیه قطعی سایت دیده می‌شود.
 
 بخشی از اکوسیستم **Sh.M** — ساخته‌شده توسط Shayan Monavari.
 
@@ -232,7 +255,7 @@ sitepulse daily-report --date 2026-12-26 --output daily-2026-12-26.md --lang en
 The config file can be JSON, TOML or plain text (ready example: `sites.example.json`; in JSON each site is either a URL string or `{"name": "...", "url": "..."}`, in text files one URL per line and `#` lines are comments). `--json` output includes a `summary` block, and the exit code is 1 when any site has a problem, so it works in scripts and cron.
 If you run without installing, replace `sitepulse` with `PYTHONPATH=src python3 -m sitepulse`.
 
-### Telegram & email alerts 🚨
+### Telegram & email alerts
 When a site is down, HEAD disagrees with GET, or SSL expires within 14 days (tune with `--ssl-warn-days`), SitePulse can send an alert. Secrets are read only from environment variables, never from the config file, so the config is safe to commit and tokens/passwords are never printed.
 
 **Telegram:** create a bot with [@BotFather](https://t.me/BotFather), add it to your group/channel, get the chat id, then:
@@ -260,7 +283,7 @@ On Windows (PowerShell) use `$env:SITEPULSE_TELEGRAM_BOT_TOKEN="..."` instead of
 - SSL certificate: expiry, days left, issuer, TLS version
 - Security headers: HSTS, CSP, X-Frame-Options, nosniff, Referrer-Policy, Permissions-Policy + security score
 - `robots.txt` and `sitemap.xml` (presence & basic validity)
-- ⏱Response time (ms)
+- Response time (ms)
 - Check history in SQLite
 - Multi-site checks from one config file (JSON/TOML/text) via `check-all`
 - All-sites summary report: healthy/problem counts, average & slowest response time, SSL-expiry warnings
@@ -305,4 +328,22 @@ docs/index.html     # bilingual web version (GitHub Pages)
 - [x] Built-in periodic checks (`watch` command)
 - [x] Daily report for all sites (`daily-report` command)
 
-Part of the **Sh.M** ecosystem by Shayan Monavari.
+### Troubleshooting
+| Problem | Fix |
+| --- | --- |
+| `sitepulse` command not found | Run `pip install .`, or use the direct `PYTHONPATH=src` form |
+| Status code / SSL expiry missing on the web | Browser CORS limit; run the CLI for those two |
+| Telegram/email alert not arriving | Run `sitepulse alert-test` first and check the environment variables; secrets are never printed |
+| Persian output garbled in Windows console | Use a UTF-8 terminal or take `--json` output |
+
+### Security and privacy
+Telegram tokens and SMTP passwords are read only from environment variables and never appear in config files or output. Check history stays local in SQLite. Only monitor sites you own or are authorized to check. Vulnerability reports: [`SECURITY.md`](SECURITY.md).
+
+### Limitations
+The web version cannot read exact status codes or SSL expiry dates because of CORS. The SEO score is a technical page check, not a ranking guarantee. Checks run from your own network, so a local outage can look like a site outage.
+
+### Documentation
+- [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [LICENSE](LICENSE)
+- Releases v0.1.0–v0.5.0: [Releases](https://github.com/Shayanmonavari1388/shm-sitepulse/releases) · CI: [Actions](https://github.com/Shayanmonavari1388/shm-sitepulse/actions)
+
+Part of the **Sh.M** ecosystem by Shayan Monavari — [shayanmonavari.ir](https://shayanmonavari.ir).
