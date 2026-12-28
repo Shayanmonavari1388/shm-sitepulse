@@ -8,11 +8,11 @@
 
 ![Sh.M SitePulse preview](docs/preview.svg)
 
-[Live website](https://shayanmonavari1388.github.io/shm-sitepulse/) · [Download v0.5.0](https://github.com/Shayanmonavari1388/shm-sitepulse/releases/latest) · [All releases](https://github.com/Shayanmonavari1388/shm-sitepulse/releases) · [Download ZIP](https://github.com/Shayanmonavari1388/shm-sitepulse/archive/refs/heads/main.zip)
+[Live website](https://shayanmonavari1388.github.io/shm-sitepulse/) · [Download v0.6.0](https://github.com/Shayanmonavari1388/shm-sitepulse/releases/latest) · [All releases](https://github.com/Shayanmonavari1388/shm-sitepulse/releases) · [Download ZIP](https://github.com/Shayanmonavari1388/shm-sitepulse/archive/refs/heads/main.zip)
 
 | Latest release | Platform | Stack | Dependencies | License |
 | --- | --- | --- | --- | --- |
-| v0.5.0 | Windows · Linux · Web | Python 3.12+ · SQLite | None (standard library only) | MIT |
+| v0.6.0 | Windows · Linux · Web | Python 3.12+ · SQLite | None (standard library only) | MIT |
 
 </div>
 
@@ -88,6 +88,12 @@ sitepulse daily-report --lang fa
 
 # گزارش یک روز مشخص به‌صورت فایل Markdown (برای ارسال یا نگه‌داری در گیت)
 sitepulse daily-report --date 2026-12-26 --output daily-2026-12-26.md --lang fa
+
+# آمار ۷ روز گذشته هر سایت: آپ‌تایم ٪، تعداد قطعی، میانگین و صدک‌های p50/p95 سرعت پاسخ
+sitepulse stats --days 7 --lang fa
+
+# خروجی تاریخچه چک‌ها برای اکسل/ابزارهای دیگر (CSV یا JSON، با فیلتر سایت و بازه)
+sitepulse export --format csv --days 30 --output history.csv --lang fa
 ```
 فایل کانفیگ می‌تواند JSON، TOML یا متن ساده باشد (نمونه آماده: `sites.example.json`؛ در JSON هر سایت یا یک آدرس است یا `{"name": "نام", "url": "آدرس"}`، در فایل متنی هر خط یک آدرس و خط‌های `#` توضیح‌اند). خروجی JSON با `--json` هم شامل بخش `summary` است و اگر سایتی مشکل داشته باشد کد خروج ۱ برمی‌گردد تا در اسکریپت‌ها و cron قابل استفاده باشد.
 اگر بدون نصب اجرا می‌کنی، به‌جای `sitepulse` از `PYTHONPATH=src python3 -m sitepulse` استفاده کن.
@@ -150,6 +156,8 @@ wrangler deploy
 - داشبورد وب RTL با دستور `dashboard`: از تاریخچه SQLite یک فایل HTML مستقل و تیره می‌سازد؛ برای هر سایت آپ‌تایم ٪، میانگین و آخرین زمان پاسخ، آخرین وضعیت و نمودار زمان پاسخ (SVG داخلی، بدون کتابخانه و بدون اینترنت)
 - چک دوره‌ای خودکار با دستور `watch`: همه سایت‌های کانفیگ سرِ فاصله دلخواه (پیش‌فرض ۳۰۰ ثانیه، شروع‌به‌شروع بدون جابه‌جایی برنامه) چک و در SQLite ذخیره می‌شوند، هشدار تلگرام/ایمیل در هر دور کار می‌کند، با `--iterations` بعد از چند دور خودش متوقف می‌شود و Ctrl+C تمیز متوقفش می‌کند
 - گزارش روزانه با دستور `daily-report`: از تاریخچه ذخیره‌شده برای یک روز مشخص (پیش‌فرض امروز به وقت تهران، با `--tz` قابل تغییر) آپ‌تایم ٪، تعداد قطعی (هر رشته چک ناموفق = یک قطعی)، میانگین و کندترین زمان پاسخ، میانگین امنیت و کمترین روزهای SSL هر سایت؛ خروجی متنی، فایل Markdown با `--output` یا JSON با `--json`
+- آمار بازه‌ای با دستور `stats`: برای هر سایت در N روز گذشته (پیش‌فرض ۷) آپ‌تایم ٪، تعداد قطعی، میانگین و صدک‌های p50/p95 و بیشترین زمان پاسخ، میانگین امنیت و کمترین روزهای SSL؛ بدترین آپ‌تایم اول لیست می‌آید و خروجی JSON هم دارد
+- خروجی تاریخچه با دستور `export`: همه چک‌های ذخیره‌شده به‌صورت CSV (آماده اکسل) یا JSON، با فیلتر `--url`، `--days` و `--limit` و نوشتن در فایل با `--output` یا خروجی مستقیم
 - رابط فارسی (RTL) و انگلیسی
 
 ### تست
@@ -168,6 +176,7 @@ src/sitepulse/
   dashboard.py      # داشبورد وب RTL (HTML مستقل + نمودار SVG) از تاریخچه
   scheduler.py      # چک دوره‌ای خودکار (watch): فاصله شروع‌به‌شروع، توقف تمیز
   daily.py          # گزارش روزانه از تاریخچه (روز به وقت تهران، Markdown/JSON)
+  stats.py          # آمار آپ‌تایم/صدک سرعت (stats) و خروجی CSV/JSON تاریخچه (export)
   report.py         # گزارش متنی + گزارش خلاصه همه سایت‌ها + گزارش سئو
   checks/
     http_check.py   # وضعیت، HEAD/GET، هدرهای امنیتی، robots/sitemap، سرعت
@@ -185,6 +194,7 @@ docs/index.html     # نسخه وب فارسی RTL / انگلیسی (GitHub Page
 - [x] چک سئو: عنوان، متا، canonical، hreflang، schema (دستور `seo`)
 - [x] چک دوره‌ای خودکار داخلی (دستور `watch`)
 - [x] گزارش روزانه برای همه سایت‌ها (دستور `daily-report`)
+- [x] آمار آپ‌تایم و صدک سرعت پاسخ (دستور `stats`) + خروجی CSV/JSON تاریخچه (دستور `export`)
 
 ### عیب‌یابی
 | مشکل | راه‌حل |
@@ -274,6 +284,12 @@ sitepulse daily-report --lang en
 
 # A specific day as a Markdown file (to send or keep in git)
 sitepulse daily-report --date 2026-12-26 --output daily-2026-12-26.md --lang en
+
+# Last 7 days per site: uptime %, incident count, avg and p50/p95 response time
+sitepulse stats --days 7 --lang en
+
+# Export check history for spreadsheets/other tools (CSV or JSON, site/window filters)
+sitepulse export --format csv --days 30 --output history.csv --lang en
 ```
 The config file can be JSON, TOML or plain text (ready example: `sites.example.json`; in JSON each site is either a URL string or `{"name": "...", "url": "..."}`, in text files one URL per line and `#` lines are comments). `--json` output includes a `summary` block, and the exit code is 1 when any site has a problem, so it works in scripts and cron.
 If you run without installing, replace `sitepulse` with `PYTHONPATH=src python3 -m sitepulse`.
@@ -315,6 +331,8 @@ On Windows (PowerShell) use `$env:SITEPULSE_TELEGRAM_BOT_TOKEN="..."` instead of
 - RTL web dashboard via `dashboard`: one self-contained dark HTML file from the SQLite history, with per-site uptime %, average/last response time, latest status and an inline SVG response-time chart (no libraries, works offline)
 - Periodic checks via `watch`: every configured site on your interval (default 300s, start-to-start with no schedule drift), saved to SQLite, Telegram/email alerts on every round, `--iterations` to stop after N rounds, clean Ctrl+C stop
 - Daily report via `daily-report`: from stored history for one day (today in Asia/Tehran by default, `--tz` to change) — uptime %, incident count (a run of failed checks counts once), average and slowest response, average security score and lowest SSL days per site; text, Markdown file with `--output`, or JSON with `--json`
+- Window statistics via `stats`: per site over the last N days (default 7) — uptime %, incident count, average plus p50/p95/max response time, average security score and lowest SSL days; worst uptime listed first, JSON output available
+- History export via `export`: every stored check as spreadsheet-ready CSV or JSON, filtered by `--url`, `--days` and `--limit`, written to a file with `--output` or straight to stdout
 - Persian (RTL) and English interface
 
 ### Test
@@ -333,6 +351,7 @@ src/sitepulse/
   dashboard.py      # RTL web dashboard (self-contained HTML + SVG charts)
   scheduler.py      # periodic checks (watch): start-to-start interval, clean stop
   daily.py          # daily report from history (Tehran day, Markdown/JSON)
+  stats.py          # uptime/percentile stats (stats) + CSV/JSON history export
   report.py         # text report + all-sites summary + SEO report
   checks/
     http_check.py   # status, HEAD/GET, security headers, robots/sitemap, speed
@@ -350,6 +369,7 @@ docs/index.html     # bilingual web version (GitHub Pages)
 - [x] SEO checks: title, meta, canonical, hreflang, schema (`seo` command)
 - [x] Built-in periodic checks (`watch` command)
 - [x] Daily report for all sites (`daily-report` command)
+- [x] Uptime/response-percentile statistics (`stats`) + CSV/JSON history export (`export`)
 
 ### Troubleshooting
 | Problem | Fix |

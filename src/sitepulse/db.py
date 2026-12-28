@@ -141,6 +141,42 @@ class Database:
         ).fetchall()
         return [dict(row) for row in rows]
 
+    def recent_checks(
+        self,
+        since: datetime | None = None,
+        url: str | None = None,
+        limit: int | None = None,
+    ) -> list[dict]:
+        """Stored checks oldest first, optionally filtered.
+
+        ``since`` keeps checks at or after that moment, ``url`` keeps
+        one site, and ``limit`` keeps only the newest that many rows
+        (still returned oldest first, ready for stats/export).
+        """
+        clauses: list[str] = []
+        params: list = []
+        if since is not None:
+            clauses.append("c.checked_at >= ?")
+            params.append(since.astimezone(timezone.utc).isoformat())
+        if url is not None:
+            clauses.append("s.url = ?")
+            params.append(url)
+        where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+        query = f"""SELECT c.id, s.url, c.checked_at, c.ok, c.status_code,
+                           c.head_status, c.response_ms, c.security_score,
+                           c.ssl_days_left
+                    FROM checks c JOIN sites s ON s.id = c.site_id
+                    {where} ORDER BY c.id"""
+        if limit is not None:
+            query += " DESC LIMIT ?"
+            params.append(limit)
+        rows = [dict(row) for row in self.conn.execute(query, params)]
+        if limit is not None:
+            rows.reverse()
+        for row in rows:
+            row.pop("id")
+        return rows
+
     def history(self, url: str, limit: int = 10) -> list[sqlite3.Row]:
         return self.conn.execute(
             """SELECT c.checked_at, c.ok, c.status_code, c.head_status,

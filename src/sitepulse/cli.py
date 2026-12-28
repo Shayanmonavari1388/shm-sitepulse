@@ -1,5 +1,5 @@
 """Command line interface: check / check-all / watch / seo / dashboard /
-daily-report / history / alert-test."""
+daily-report / stats / export / history / alert-test."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import argparse
 import json
 import sys
 from dataclasses import asdict
+from datetime import datetime, timedelta, timezone
 
 from .alerts import (
     AlertError,
@@ -34,6 +35,7 @@ from .db import Database
 from .i18n import t
 from .report import format_report, format_seo_report, format_summary, summarize
 from .scheduler import run_watch
+from .stats import build_stats, format_stats, rows_to_csv, rows_to_json
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -118,6 +120,29 @@ def build_parser() -> argparse.ArgumentParser:
     daily.add_argument("--output", default=None,
                        help="Write a Markdown report to this file instead of stdout")
     daily.add_argument("--json", action="store_true", help="JSON output")
+
+    stats = sub.add_parser(
+        "stats", parents=[common],
+        help="Uptime and response-time percentiles per site / آمار آپ‌تایم و سرعت",
+    )
+    stats.add_argument("--days", type=int, default=7,
+                       help="Window in days (default: 7)")
+    stats.add_argument("--url", default=None, help="Only this site")
+    stats.add_argument("--json", action="store_true", help="JSON output")
+
+    export = sub.add_parser(
+        "export", parents=[common],
+        help="Export check history as CSV or JSON / خروجی تاریخچه چک‌ها",
+    )
+    export.add_argument("--format", choices=["csv", "json"], default="csv",
+                        help="Export format (default: csv)")
+    export.add_argument("--output", default=None,
+                        help="Write to this file instead of stdout")
+    export.add_argument("--url", default=None, help="Only this site")
+    export.add_argument("--days", type=int, default=None,
+                        help="Only checks from the last N days")
+    export.add_argument("--limit", type=int, default=None,
+                        help="Only the newest N checks")
 
     history = sub.add_parser("history", parents=[common], help="Show check history / تاریخچه چک‌ها")
     history.add_argument("url")
@@ -421,6 +446,59 @@ def main(argv: list[str] | None = None) -> int:
             print(f"🗓 {t(args.lang, 'daily_saved')}: {args.output}")
             return 0
         print(format_daily_report(report, lang=args.lang))
+        return 0
+
+    if args.command == "stats":
+        if args.days < 1:
+            print("❌ --days must be at least 1", file=sys.stderr)
+            return 2
+        since = datetime.now(timezone.utc) - timedelta(days=args.days)
+        db = Database(args.db)
+        try:
+            rows = db.recent_checks(
+                since=since,
+                url=normalize_url(args.url) if args.url else None,
+            )
+        finally:
+            db.close()
+        report = build_stats(rows, days=args.days)
+        if args.json:
+            print(json.dumps(report, ensure_ascii=False, indent=2))
+        else:
+            print(format_stats(report, lang=args.lang))
+        return 0
+
+    if args.command == "export":
+        if args.days is not None and args.days < 1:
+            print("❌ --days must be at least 1", file=sys.stderr)
+            return 2
+        if args.limit is not None and args.limit < 1:
+            print("❌ --limit must be at least 1", file=sys.stderr)
+            return 2
+        since = (
+            datetime.now(timezone.utc) - timedelta(days=args.days)
+            if args.days is not None else None
+        )
+        db = Database(args.db)
+        try:
+            rows = db.recent_checks(
+                since=since,
+                url=normalize_url(args.url) if args.url else None,
+                limit=args.limit,
+            )
+        finally:
+            db.close()
+        text = rows_to_csv(rows) if args.format == "csv" else rows_to_json(rows)
+        if args.output:
+            try:
+                with open(args.output, "w", encoding="utf-8", newline="") as handle:
+                    handle.write(text)
+            except OSError as exc:
+                print(f"❌ {exc}", file=sys.stderr)
+                return 2
+            print(f"💾 {t(args.lang, 'export_saved')}: {args.output} ({len(rows)})")
+        else:
+            sys.stdout.write(text)
         return 0
 
     if args.command == "history":
