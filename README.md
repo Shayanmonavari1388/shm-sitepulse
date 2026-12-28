@@ -8,11 +8,11 @@
 
 ![Sh.M SitePulse preview](docs/preview.svg)
 
-[Live website](https://shayanmonavari1388.github.io/shm-sitepulse/) · [Download v0.6.0](https://github.com/Shayanmonavari1388/shm-sitepulse/releases/latest) · [All releases](https://github.com/Shayanmonavari1388/shm-sitepulse/releases) · [Download ZIP](https://github.com/Shayanmonavari1388/shm-sitepulse/archive/refs/heads/main.zip)
+[Live website](https://shayanmonavari1388.github.io/shm-sitepulse/) · [Download v0.7.0](https://github.com/Shayanmonavari1388/shm-sitepulse/releases/latest) · [All releases](https://github.com/Shayanmonavari1388/shm-sitepulse/releases) · [Download ZIP](https://github.com/Shayanmonavari1388/shm-sitepulse/archive/refs/heads/main.zip)
 
 | Latest release | Platform | Stack | Dependencies | License |
 | --- | --- | --- | --- | --- |
-| v0.6.0 | Windows · Linux · Web | Python 3.12+ · SQLite | None (standard library only) | MIT |
+| v0.7.0 | Windows · Linux · Web | Python 3.12+ · SQLite | None (standard library only) | MIT |
 
 </div>
 
@@ -94,6 +94,14 @@ sitepulse stats --days 7 --lang fa
 
 # خروجی تاریخچه چک‌ها برای اکسل/ابزارهای دیگر (CSV یا JSON، با فیلتر سایت و بازه)
 sitepulse export --format csv --days 30 --output history.csv --lang fa
+
+# چک DNS: دامنه به چه آدرس‌هایی حل می‌شود؟ (بعد از مهاجرت هاست/CDN با --expect-ip مطمئن شو)
+sitepulse dns example.com --lang fa
+sitepulse dns example.com --expect-ip 93.184.216.34 --lang fa
+
+# چک لینک‌های خراب یک صفحه: داخلی/خارجی جدا گزارش می‌شوند
+sitepulse links https://example.com --lang fa
+sitepulse links https://example.com --internal-only --limit 200 --lang fa
 ```
 فایل کانفیگ می‌تواند JSON، TOML یا متن ساده باشد (نمونه آماده: `sites.example.json`؛ در JSON هر سایت یا یک آدرس است یا `{"name": "نام", "url": "آدرس"}`، در فایل متنی هر خط یک آدرس و خط‌های `#` توضیح‌اند). خروجی JSON با `--json` هم شامل بخش `summary` است و اگر سایتی مشکل داشته باشد کد خروج ۱ برمی‌گردد تا در اسکریپت‌ها و cron قابل استفاده باشد.
 اگر بدون نصب اجرا می‌کنی، به‌جای `sitepulse` از `PYTHONPATH=src python3 -m sitepulse` استفاده کن.
@@ -158,6 +166,8 @@ wrangler deploy
 - گزارش روزانه با دستور `daily-report`: از تاریخچه ذخیره‌شده برای یک روز مشخص (پیش‌فرض امروز به وقت تهران، با `--tz` قابل تغییر) آپ‌تایم ٪، تعداد قطعی (هر رشته چک ناموفق = یک قطعی)، میانگین و کندترین زمان پاسخ، میانگین امنیت و کمترین روزهای SSL هر سایت؛ خروجی متنی، فایل Markdown با `--output` یا JSON با `--json`
 - آمار بازه‌ای با دستور `stats`: برای هر سایت در N روز گذشته (پیش‌فرض ۷) آپ‌تایم ٪، تعداد قطعی، میانگین و صدک‌های p50/p95 و بیشترین زمان پاسخ، میانگین امنیت و کمترین روزهای SSL؛ بدترین آپ‌تایم اول لیست می‌آید و خروجی JSON هم دارد
 - خروجی تاریخچه با دستور `export`: همه چک‌های ذخیره‌شده به‌صورت CSV (آماده اکسل) یا JSON، با فیلتر `--url`، `--days` و `--limit` و نوشتن در فایل با `--output` یا خروجی مستقیم
+- چک DNS با دستور `dns`: آدرس‌های IPv4/IPv6 دامنه و زمان حل DNS؛ با `--expect-ip` اگر دامنه هنوز به سرور مورد نظر اشاره نکند (مثلاً بعد از مهاجرت هاست یا CDN) با کد خروج ۱ مشخص می‌شود
+- چک لینک‌های خراب با دستور `links`: همه لینک‌های صفحه (بدون تکرار و بدون mailto/tel) چک می‌شوند و خراب‌ها با تفکیک داخلی/خارجی و کد وضعیت گزارش می‌شوند؛ `--limit` و `--internal-only` و خروجی JSON هم دارد
 - رابط فارسی (RTL) و انگلیسی
 
 ### تست
@@ -182,6 +192,8 @@ src/sitepulse/
     http_check.py   # وضعیت، HEAD/GET، هدرهای امنیتی، robots/sitemap، سرعت
     ssl_check.py    # گواهی SSL و TLS
     seo_check.py    # عنوان، متا، canonical، hreflang، اسکیما، noindex + امتیاز
+    dns_check.py    # حل DNS دامنه + بررسی آدرس مورد انتظار (--expect-ip)
+    link_check.py   # لینک‌های خراب صفحه، تفکیک داخلی/خارجی
 docs/index.html     # نسخه وب فارسی RTL / انگلیسی (GitHub Pages)
 ```
 
@@ -195,6 +207,7 @@ docs/index.html     # نسخه وب فارسی RTL / انگلیسی (GitHub Page
 - [x] چک دوره‌ای خودکار داخلی (دستور `watch`)
 - [x] گزارش روزانه برای همه سایت‌ها (دستور `daily-report`)
 - [x] آمار آپ‌تایم و صدک سرعت پاسخ (دستور `stats`) + خروجی CSV/JSON تاریخچه (دستور `export`)
+- [x] چک DNS با آدرس مورد انتظار (دستور `dns`) + چک لینک‌های خراب صفحه (دستور `links`)
 
 ### عیب‌یابی
 | مشکل | راه‌حل |
@@ -290,6 +303,14 @@ sitepulse stats --days 7 --lang en
 
 # Export check history for spreadsheets/other tools (CSV or JSON, site/window filters)
 sitepulse export --format csv --days 30 --output history.csv --lang en
+
+# DNS check: which addresses does the domain resolve to? (--expect-ip after a host/CDN move)
+sitepulse dns example.com --lang en
+sitepulse dns example.com --expect-ip 93.184.216.34 --lang en
+
+# Broken-link check for a page: internal/external reported separately
+sitepulse links https://example.com --lang en
+sitepulse links https://example.com --internal-only --limit 200 --lang en
 ```
 The config file can be JSON, TOML or plain text (ready example: `sites.example.json`; in JSON each site is either a URL string or `{"name": "...", "url": "..."}`, in text files one URL per line and `#` lines are comments). `--json` output includes a `summary` block, and the exit code is 1 when any site has a problem, so it works in scripts and cron.
 If you run without installing, replace `sitepulse` with `PYTHONPATH=src python3 -m sitepulse`.
@@ -333,6 +354,8 @@ On Windows (PowerShell) use `$env:SITEPULSE_TELEGRAM_BOT_TOKEN="..."` instead of
 - Daily report via `daily-report`: from stored history for one day (today in Asia/Tehran by default, `--tz` to change) — uptime %, incident count (a run of failed checks counts once), average and slowest response, average security score and lowest SSL days per site; text, Markdown file with `--output`, or JSON with `--json`
 - Window statistics via `stats`: per site over the last N days (default 7) — uptime %, incident count, average plus p50/p95/max response time, average security score and lowest SSL days; worst uptime listed first, JSON output available
 - History export via `export`: every stored check as spreadsheet-ready CSV or JSON, filtered by `--url`, `--days` and `--limit`, written to a file with `--output` or straight to stdout
+- DNS check via `dns`: the domain's IPv4/IPv6 addresses and resolve time; with `--expect-ip` it exits 1 when the domain does not point at the expected server yet (e.g. after a hosting/CDN migration)
+- Broken-link check via `links`: every link on the page (de-duplicated, mailto/tel skipped) is probed and broken ones are reported split internal/external with their status code; `--limit`, `--internal-only` and JSON output included
 - Persian (RTL) and English interface
 
 ### Test
@@ -357,6 +380,8 @@ src/sitepulse/
     http_check.py   # status, HEAD/GET, security headers, robots/sitemap, speed
     ssl_check.py    # SSL certificate and TLS
     seo_check.py    # title, meta, canonical, hreflang, schema, noindex + score
+    dns_check.py    # DNS resolution + expected-address check (--expect-ip)
+    link_check.py   # broken page links, split internal/external
 docs/index.html     # bilingual web version (GitHub Pages)
 ```
 
@@ -370,6 +395,7 @@ docs/index.html     # bilingual web version (GitHub Pages)
 - [x] Built-in periodic checks (`watch` command)
 - [x] Daily report for all sites (`daily-report` command)
 - [x] Uptime/response-percentile statistics (`stats`) + CSV/JSON history export (`export`)
+- [x] DNS check with expected address (`dns`) + broken-link check (`links`)
 
 ### Troubleshooting
 | Problem | Fix |

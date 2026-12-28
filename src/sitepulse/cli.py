@@ -1,5 +1,5 @@
 """Command line interface: check / check-all / watch / seo / dashboard /
-daily-report / stats / export / history / alert-test."""
+daily-report / stats / export / dns / links / history / alert-test."""
 
 from __future__ import annotations
 
@@ -18,7 +18,9 @@ from .alerts import (
     send_telegram,
     telegram_config_from_env,
 )
+from .checks.dns_check import check_dns
 from .checks.http_check import check_http
+from .checks.link_check import check_links
 from .checks.seo_check import check_seo
 from .checks.ssl_check import check_ssl
 from .daily import (
@@ -33,7 +35,14 @@ from .dashboard import write_dashboard
 from .config import SiteConfig, load_config, normalize_url
 from .db import Database
 from .i18n import t
-from .report import format_report, format_seo_report, format_summary, summarize
+from .report import (
+    format_dns_report,
+    format_links_report,
+    format_report,
+    format_seo_report,
+    format_summary,
+    summarize,
+)
 from .scheduler import run_watch
 from .stats import build_stats, format_stats, rows_to_csv, rows_to_json
 
@@ -143,6 +152,26 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Only checks from the last N days")
     export.add_argument("--limit", type=int, default=None,
                         help="Only the newest N checks")
+
+    dns = sub.add_parser(
+        "dns", parents=[common],
+        help="DNS resolution check / چک حل DNS دامنه",
+    )
+    dns.add_argument("host", help="Hostname or URL")
+    dns.add_argument("--expect-ip", default=None,
+                     help="Fail unless this address is among the answers")
+    dns.add_argument("--json", action="store_true", help="JSON output")
+
+    links = sub.add_parser(
+        "links", parents=[common],
+        help="Broken-link check for a page / چک لینک‌های خراب صفحه",
+    )
+    links.add_argument("url")
+    links.add_argument("--limit", type=int, default=100,
+                       help="Check at most this many links (default: 100)")
+    links.add_argument("--internal-only", action="store_true",
+                       help="Only check links to the same host")
+    links.add_argument("--json", action="store_true", help="JSON output")
 
     history = sub.add_parser("history", parents=[common], help="Show check history / تاریخچه چک‌ها")
     history.add_argument("url")
@@ -500,6 +529,34 @@ def main(argv: list[str] | None = None) -> int:
         else:
             sys.stdout.write(text)
         return 0
+
+    if args.command == "dns":
+        try:
+            dns_result = check_dns(args.host, expected_ip=args.expect_ip)
+        except ValueError as exc:
+            print(f"❌ {exc}", file=sys.stderr)
+            return 2
+        if args.json:
+            print(json.dumps(asdict(dns_result), ensure_ascii=False, indent=2))
+        else:
+            print(format_dns_report(dns_result, lang=args.lang))
+        return 0 if dns_result.ok else 1
+
+    if args.command == "links":
+        if args.limit < 1:
+            print("❌ --limit must be at least 1", file=sys.stderr)
+            return 2
+        url = normalize_url(args.url)
+        links_result = check_links(
+            url, limit=args.limit, internal_only=args.internal_only
+        )
+        if args.json:
+            payload = asdict(links_result)
+            payload["broken"] = [asdict(link) for link in links_result.broken]
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
+        else:
+            print(format_links_report(links_result, lang=args.lang))
+        return 0 if links_result.ok else 1
 
     if args.command == "history":
         url = normalize_url(args.url)

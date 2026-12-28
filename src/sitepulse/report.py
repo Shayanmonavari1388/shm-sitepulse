@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from .checks.dns_check import DnsResult
 from .checks.http_check import HttpResult
+from .checks.link_check import LinksResult
 from .checks.seo_check import SeoResult
 from .checks.ssl_check import SslResult
 from .i18n import t
@@ -174,4 +176,51 @@ def format_summary(
             f"⚠️ {t(lang, 'summary_ssl_warn')}: {warning['label']}"
             f" — {warning['days_left']} {t(lang, 'ssl_days_left')}"
         )
+    return "\n".join(lines)
+
+
+# --- DNS and broken-link reports -------------------------------------------
+
+
+def format_dns_report(dns: DnsResult, lang: str = "fa") -> str:
+    lines = [f"🧭 {t(lang, 'dns_title')}: {dns.host}"]
+    if dns.error and not dns.addresses:
+        lines.append(f"❌ {t(lang, 'error')}: {dns.error}")
+    if dns.addresses:
+        lines.append(f"{t(lang, 'dns_addresses')}: {', '.join(dns.addresses)}")
+    elif not dns.error:
+        lines.append(t(lang, "dns_none"))
+    if dns.resolve_ms is not None:
+        lines.append(f"{t(lang, 'dns_resolve_ms')}: {dns.resolve_ms} {t(lang, 'ms')}")
+    if dns.expected_ip is not None:
+        lines.append(f"{t(lang, 'dns_expected')}: {dns.expected_ip}")
+        lines.append(
+            t(lang, "dns_expected_present" if dns.expected_present
+              else "dns_expected_missing")
+        )
+    lines.append(t(lang, "overall_ok" if dns.ok else "overall_bad"))
+    return "\n".join(lines)
+
+
+def format_links_report(links: LinksResult, lang: str = "fa") -> str:
+    lines = [f"🔗 {t(lang, 'links_title')}: {links.final_url or links.url}"]
+    if links.error:
+        lines.append(f"❌ {t(lang, 'error')}: {links.error}")
+        lines.append(t(lang, "overall_bad"))
+        return "\n".join(lines)
+    broken = links.broken
+    lines.append(
+        f"{t(lang, 'links_checked')}: {links.checked}/{links.total_found}"
+        f"  ·  {t(lang, 'links_broken')}: {len(broken)}"
+        f" ({len(links.broken_internal)} {t(lang, 'links_internal')})"
+    )
+    if links.truncated:
+        lines.append(f"⚠️ {t(lang, 'links_truncated')}")
+    for link in broken:
+        kind = t(lang, "links_internal" if link.internal else "links_external")
+        detail = f"HTTP {link.status_code}" if link.status_code else link.error
+        lines.append(f"❌ [{kind}] {link.url} — {detail}")
+    if not broken:
+        lines.append(t(lang, "links_all_ok"))
+    lines.append(t(lang, "overall_ok" if links.ok else "overall_bad"))
     return "\n".join(lines)
