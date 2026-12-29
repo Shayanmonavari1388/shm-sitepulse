@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from .checks.content_check import KeywordResult
 from .checks.dns_check import DnsResult
+from .checks.redirect_check import RedirectsResult
 from .checks.http_check import HttpResult
 from .checks.link_check import LinksResult
 from .checks.seo_check import SeoResult
@@ -223,4 +225,78 @@ def format_links_report(links: LinksResult, lang: str = "fa") -> str:
     if not broken:
         lines.append(t(lang, "links_all_ok"))
     lines.append(t(lang, "overall_ok" if links.ok else "overall_bad"))
+    return "\n".join(lines)
+
+
+# --- Redirect-chain and keyword/content reports ----------------------------
+
+
+def format_redirects_report(result: RedirectsResult, lang: str = "fa") -> str:
+    lines = [f"↪️ {t(lang, 'redirects_title')}: {result.url}"]
+    for index, hop in enumerate(result.hops, start=1):
+        detail = f"HTTP {hop.status_code}" if hop.status_code else hop.error
+        line = f"{index}. {detail}  {hop.url}"
+        if hop.response_ms is not None:
+            line += f"  ({hop.response_ms} {t(lang, 'ms')})"
+        lines.append(line)
+        if hop.location:
+            lines.append(f"   → {hop.location}")
+    if result.redirect_count == 0 and not result.error:
+        lines.append(t(lang, "redirects_none"))
+    else:
+        lines.append(
+            f"{t(lang, 'redirects_count')}: {result.redirect_count}"
+            f"  ·  {t(lang, 'redirects_permanent')}: {result.permanent_count}"
+            f"  ·  {t(lang, 'redirects_temporary')}: {result.temporary_count}"
+        )
+    if result.final_url and result.final_url != result.url:
+        lines.append(f"{t(lang, 'final_url')}: {result.final_url}")
+    if result.loop_detected:
+        lines.append(t(lang, "redirects_loop"))
+    if result.too_many_redirects:
+        lines.append(t(lang, "redirects_too_many"))
+    if result.downgrade_detected:
+        lines.append(t(lang, "redirects_downgrade"))
+    if result.temporary_count and result.ok:
+        lines.append(t(lang, "redirects_temporary_warn"))
+    if result.error:
+        lines.append(f"❌ {t(lang, 'error')}: {result.error}")
+    lines.append(t(lang, "overall_ok" if result.ok else "overall_bad"))
+    return "\n".join(lines)
+
+
+def format_keyword_report(result: KeywordResult, lang: str = "fa") -> str:
+    lines = [f"🔑 {t(lang, 'keyword_title')}: {result.final_url or result.url}"]
+    if result.error:
+        lines.append(f"❌ {t(lang, 'error')}: {result.error}")
+        lines.append(t(lang, "overall_bad"))
+        return "\n".join(lines)
+    lines.append(
+        f"{t(lang, 'status')}: {result.status_code}"
+        f"  ·  {result.response_ms} {t(lang, 'ms')}"
+    )
+    for match in result.required:
+        if match.found:
+            lines.append(
+                f"✅ {t(lang, 'keyword_required')}: «{match.keyword}»"
+                f" — {t(lang, 'keyword_found')} ({match.count} {t(lang, 'keyword_times')})"
+            )
+        else:
+            lines.append(
+                f"❌ {t(lang, 'keyword_required')}: «{match.keyword}»"
+                f" — {t(lang, 'keyword_missing')}"
+            )
+    for match in result.forbidden:
+        if match.found:
+            lines.append(
+                f"❌ {t(lang, 'keyword_forbidden')}: «{match.keyword}»"
+                f" — {t(lang, 'keyword_present_bad')}"
+                f" ({match.count} {t(lang, 'keyword_times')})"
+            )
+        else:
+            lines.append(
+                f"✅ {t(lang, 'keyword_forbidden')}: «{match.keyword}»"
+                f" — {t(lang, 'keyword_absent_ok')}"
+            )
+    lines.append(t(lang, "overall_ok" if result.ok else "overall_bad"))
     return "\n".join(lines)

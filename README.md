@@ -8,11 +8,11 @@
 
 ![Sh.M SitePulse preview](docs/preview.svg)
 
-[Live website](https://shayanmonavari1388.github.io/shm-sitepulse/) · [Download v0.7.0](https://github.com/Shayanmonavari1388/shm-sitepulse/releases/latest) · [All releases](https://github.com/Shayanmonavari1388/shm-sitepulse/releases) · [Download ZIP](https://github.com/Shayanmonavari1388/shm-sitepulse/archive/refs/heads/main.zip)
+[Live website](https://shayanmonavari1388.github.io/shm-sitepulse/) · [Download v0.8.0](https://github.com/Shayanmonavari1388/shm-sitepulse/releases/latest) · [All releases](https://github.com/Shayanmonavari1388/shm-sitepulse/releases) · [Download ZIP](https://github.com/Shayanmonavari1388/shm-sitepulse/archive/refs/heads/main.zip)
 
 | Latest release | Platform | Stack | Dependencies | License |
 | --- | --- | --- | --- | --- |
-| v0.7.0 | Windows · Linux · Web | Python 3.12+ · SQLite | None (standard library only) | MIT |
+| v0.8.0 | Windows · Linux · Web | Python 3.12+ · SQLite | None (standard library only) | MIT |
 
 </div>
 
@@ -102,6 +102,13 @@ sitepulse dns example.com --expect-ip 93.184.216.34 --lang fa
 # چک لینک‌های خراب یک صفحه: داخلی/خارجی جدا گزارش می‌شوند
 sitepulse links https://example.com --lang fa
 sitepulse links https://example.com --internal-only --limit 200 --lang fa
+
+# چک زنجیره ریدایرکت: هر پرش با کد وضعیت و زمانش؛ حلقه، ریدایرکت زیاد و افت HTTPS به HTTP خطا می‌دهد
+sitepulse redirects https://example.com --lang fa
+sitepulse redirects http://example.com --max-hops 5 --lang fa
+
+# چک محتوای صفحه: متن مورد انتظار باید باشد و متن ممنوع (مثل «در حال تعمیر») نباید باشد؛ حتی اگر سایت 200 بدهد
+sitepulse keyword https://example.com --contains "نام فروشگاه" --not-contains "در حال تعمیر" --lang fa
 ```
 فایل کانفیگ می‌تواند JSON، TOML یا متن ساده باشد (نمونه آماده: `sites.example.json`؛ در JSON هر سایت یا یک آدرس است یا `{"name": "نام", "url": "آدرس"}`، در فایل متنی هر خط یک آدرس و خط‌های `#` توضیح‌اند). خروجی JSON با `--json` هم شامل بخش `summary` است و اگر سایتی مشکل داشته باشد کد خروج ۱ برمی‌گردد تا در اسکریپت‌ها و cron قابل استفاده باشد.
 اگر بدون نصب اجرا می‌کنی، به‌جای `sitepulse` از `PYTHONPATH=src python3 -m sitepulse` استفاده کن.
@@ -168,6 +175,8 @@ wrangler deploy
 - خروجی تاریخچه با دستور `export`: همه چک‌های ذخیره‌شده به‌صورت CSV (آماده اکسل) یا JSON، با فیلتر `--url`، `--days` و `--limit` و نوشتن در فایل با `--output` یا خروجی مستقیم
 - چک DNS با دستور `dns`: آدرس‌های IPv4/IPv6 دامنه و زمان حل DNS؛ با `--expect-ip` اگر دامنه هنوز به سرور مورد نظر اشاره نکند (مثلاً بعد از مهاجرت هاست یا CDN) با کد خروج ۱ مشخص می‌شود
 - چک لینک‌های خراب با دستور `links`: همه لینک‌های صفحه (بدون تکرار و بدون mailto/tel) چک می‌شوند و خراب‌ها با تفکیک داخلی/خارجی و کد وضعیت گزارش می‌شوند؛ `--limit` و `--internal-only` و خروجی JSON هم دارد
+- چک زنجیره ریدایرکت با دستور `redirects`: هر پرش با کد وضعیت (دائمی 301/308 یا موقت 302/303/307) و زمان پاسخ گزارش می‌شود؛ حلقه ریدایرکت، بیشترشدن از `--max-hops` و افت HTTPS به HTTP با کد خروج ۱ مشخص می‌شود
+- چک محتوای صفحه با دستور `keyword`: با `--contains` (قابل تکرار) مطمئن می‌شوی متن مورد انتظار روی صفحه هست و با `--not-contains` متن ممنوع مثل صفحه تعمیر/پارک دامنه نیست؛ `--ignore-case` و خروجی JSON هم دارد و حتی پاسخ 200 با محتوای اشتباه را می‌گیرد
 - رابط فارسی (RTL) و انگلیسی
 
 ### تست
@@ -194,6 +203,8 @@ src/sitepulse/
     seo_check.py    # عنوان، متا، canonical، hreflang، اسکیما، noindex + امتیاز
     dns_check.py    # حل DNS دامنه + بررسی آدرس مورد انتظار (--expect-ip)
     link_check.py   # لینک‌های خراب صفحه، تفکیک داخلی/خارجی
+    redirect_check.py # زنجیره ریدایرکت: پرش‌ها، حلقه، افت HTTPS به HTTP
+    content_check.py  # چک محتوای صفحه: متن مورد انتظار/ممنوع (keyword)
 docs/index.html     # نسخه وب فارسی RTL / انگلیسی (GitHub Pages)
 ```
 
@@ -208,6 +219,7 @@ docs/index.html     # نسخه وب فارسی RTL / انگلیسی (GitHub Page
 - [x] گزارش روزانه برای همه سایت‌ها (دستور `daily-report`)
 - [x] آمار آپ‌تایم و صدک سرعت پاسخ (دستور `stats`) + خروجی CSV/JSON تاریخچه (دستور `export`)
 - [x] چک DNS با آدرس مورد انتظار (دستور `dns`) + چک لینک‌های خراب صفحه (دستور `links`)
+- [x] چک زنجیره ریدایرکت (دستور `redirects`) + چک محتوای صفحه (دستور `keyword`)
 
 ### عیب‌یابی
 | مشکل | راه‌حل |
@@ -311,6 +323,13 @@ sitepulse dns example.com --expect-ip 93.184.216.34 --lang en
 # Broken-link check for a page: internal/external reported separately
 sitepulse links https://example.com --lang en
 sitepulse links https://example.com --internal-only --limit 200 --lang en
+
+# Redirect-chain check: every hop with status and timing; loops, long chains and https->http drops fail
+sitepulse redirects https://example.com --lang en
+sitepulse redirects http://example.com --max-hops 5 --lang en
+
+# Content check: expected text must be present, forbidden text (e.g. a maintenance page) must not — even on HTTP 200
+sitepulse keyword https://example.com --contains "Shop name" --not-contains "under maintenance" --lang en
 ```
 The config file can be JSON, TOML or plain text (ready example: `sites.example.json`; in JSON each site is either a URL string or `{"name": "...", "url": "..."}`, in text files one URL per line and `#` lines are comments). `--json` output includes a `summary` block, and the exit code is 1 when any site has a problem, so it works in scripts and cron.
 If you run without installing, replace `sitepulse` with `PYTHONPATH=src python3 -m sitepulse`.
@@ -356,6 +375,8 @@ On Windows (PowerShell) use `$env:SITEPULSE_TELEGRAM_BOT_TOKEN="..."` instead of
 - History export via `export`: every stored check as spreadsheet-ready CSV or JSON, filtered by `--url`, `--days` and `--limit`, written to a file with `--output` or straight to stdout
 - DNS check via `dns`: the domain's IPv4/IPv6 addresses and resolve time; with `--expect-ip` it exits 1 when the domain does not point at the expected server yet (e.g. after a hosting/CDN migration)
 - Broken-link check via `links`: every link on the page (de-duplicated, mailto/tel skipped) is probed and broken ones are reported split internal/external with their status code; `--limit`, `--internal-only` and JSON output included
+- Redirect-chain check via `redirects`: every hop is reported with its status (permanent 301/308 vs temporary 302/303/307) and timing; redirect loops, chains longer than `--max-hops` and https->http downgrades exit 1
+- Page content check via `keyword`: repeatable `--contains` asserts expected text is on the page and `--not-contains` asserts forbidden text (maintenance/parked page) is absent; `--ignore-case` and JSON included, and it catches HTTP 200 with the wrong content
 - Persian (RTL) and English interface
 
 ### Test
@@ -382,6 +403,8 @@ src/sitepulse/
     seo_check.py    # title, meta, canonical, hreflang, schema, noindex + score
     dns_check.py    # DNS resolution + expected-address check (--expect-ip)
     link_check.py   # broken page links, split internal/external
+    redirect_check.py # redirect chain: hops, loops, https->http downgrade
+    content_check.py  # page content check: expected/forbidden text (keyword)
 docs/index.html     # bilingual web version (GitHub Pages)
 ```
 
@@ -396,6 +419,7 @@ docs/index.html     # bilingual web version (GitHub Pages)
 - [x] Daily report for all sites (`daily-report` command)
 - [x] Uptime/response-percentile statistics (`stats`) + CSV/JSON history export (`export`)
 - [x] DNS check with expected address (`dns`) + broken-link check (`links`)
+- [x] Redirect-chain check (`redirects`) + page content check (`keyword`)
 
 ### Troubleshooting
 | Problem | Fix |

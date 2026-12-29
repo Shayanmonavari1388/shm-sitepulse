@@ -1,5 +1,6 @@
 """Command line interface: check / check-all / watch / seo / dashboard /
-daily-report / stats / export / dns / links / history / alert-test."""
+daily-report / stats / export / dns / links / redirects / keyword /
+history / alert-test."""
 
 from __future__ import annotations
 
@@ -18,9 +19,11 @@ from .alerts import (
     send_telegram,
     telegram_config_from_env,
 )
+from .checks.content_check import check_keywords
 from .checks.dns_check import check_dns
 from .checks.http_check import check_http
 from .checks.link_check import check_links
+from .checks.redirect_check import check_redirects
 from .checks.seo_check import check_seo
 from .checks.ssl_check import check_ssl
 from .daily import (
@@ -37,7 +40,9 @@ from .db import Database
 from .i18n import t
 from .report import (
     format_dns_report,
+    format_keyword_report,
     format_links_report,
+    format_redirects_report,
     format_report,
     format_seo_report,
     format_summary,
@@ -172,6 +177,28 @@ def build_parser() -> argparse.ArgumentParser:
     links.add_argument("--internal-only", action="store_true",
                        help="Only check links to the same host")
     links.add_argument("--json", action="store_true", help="JSON output")
+
+    redirects = sub.add_parser(
+        "redirects", parents=[common],
+        help="Redirect chain check: hops, loops, https downgrade / چک زنجیره ریدایرکت",
+    )
+    redirects.add_argument("url")
+    redirects.add_argument("--max-hops", type=int, default=10,
+                           help="Fail when more redirects than this (default: 10)")
+    redirects.add_argument("--json", action="store_true", help="JSON output")
+
+    keyword = sub.add_parser(
+        "keyword", parents=[common],
+        help="Content check: expected/forbidden text on the page / چک محتوای صفحه",
+    )
+    keyword.add_argument("url")
+    keyword.add_argument("--contains", action="append", default=[],
+                         help="Text that must be on the page (repeatable)")
+    keyword.add_argument("--not-contains", action="append", default=[],
+                         help="Text that must NOT be on the page (repeatable)")
+    keyword.add_argument("--ignore-case", action="store_true",
+                         help="Match keywords case-insensitively")
+    keyword.add_argument("--json", action="store_true", help="JSON output")
 
     history = sub.add_parser("history", parents=[common], help="Show check history / تاریخچه چک‌ها")
     history.add_argument("url")
@@ -557,6 +584,40 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(format_links_report(links_result, lang=args.lang))
         return 0 if links_result.ok else 1
+
+    if args.command == "redirects":
+        if args.max_hops < 0:
+            print("❌ --max-hops must be at least 0", file=sys.stderr)
+            return 2
+        url = normalize_url(args.url)
+        redirects_result = check_redirects(url, max_hops=args.max_hops)
+        if args.json:
+            payload = asdict(redirects_result)
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
+        else:
+            print(format_redirects_report(redirects_result, lang=args.lang))
+        return 0 if redirects_result.ok else 1
+
+    if args.command == "keyword":
+        url = normalize_url(args.url)
+        try:
+            keyword_result = check_keywords(
+                url,
+                contains=args.contains,
+                not_contains=args.not_contains,
+                ignore_case=args.ignore_case,
+            )
+        except ValueError as exc:
+            print(f"❌ {exc}", file=sys.stderr)
+            return 2
+        if args.json:
+            payload = asdict(keyword_result)
+            payload["missing"] = keyword_result.missing
+            payload["present_forbidden"] = keyword_result.present_forbidden
+            print(json.dumps(payload, ensure_ascii=False, indent=2))
+        else:
+            print(format_keyword_report(keyword_result, lang=args.lang))
+        return 0 if keyword_result.ok else 1
 
     if args.command == "history":
         url = normalize_url(args.url)
